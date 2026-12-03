@@ -1327,82 +1327,101 @@ test('Group 8: E2E same-port Hub self-restart, atomic handoff, ETag, multi-tab i
 // Group 9: UI Rules-of-Hooks invariant & HubErrorBoundary guard (regression)
 // ============================================================================
 test('Group 9: All Hub & UI TSX components obey React Rules of Hooks (no hooks after return or inside branches) and wrap HubApp in ErrorBoundary', async () => {
-  const tsMod = await import('typescript');
-  const ts = tsMod.default ?? tsMod;
-  const dirs = [
-    join(REPO_ROOT, 'packages', 'ui', 'src', 'components'),
-    join(REPO_ROOT, 'packages', 'ui', 'src', 'components', 'hub'),
-    join(REPO_ROOT, 'packages', 'cli', 'src', 'hub', 'web'),
+  const { API } = await import('typescript/unstable/sync');
+  const ts = await import('typescript/unstable/ast');
+  const uiCfg = join(REPO_ROOT, 'packages', 'ui', 'tsconfig.json');
+  const webCfg = join(REPO_ROOT, 'packages', 'cli', 'tsconfig.web.json');
+  const dirEntries = [
+    { dir: join(REPO_ROOT, 'packages', 'ui', 'src', 'components'), cfg: uiCfg },
+    { dir: join(REPO_ROOT, 'packages', 'ui', 'src', 'components', 'hub'), cfg: uiCfg },
+    { dir: join(REPO_ROOT, 'packages', 'cli', 'src', 'hub', 'web'), cfg: webCfg },
   ];
   const violations = [];
+  let parsedFiles = 0;
 
-  for (const dir of dirs) {
-    for (const file of readdirSync(dir)) {
-      if (!file.endsWith('.tsx')) continue;
-      const full = join(dir, file);
-      const source = readFileSync(full, 'utf8');
-      const sf = ts.createSourceFile(full, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const api = new API({ cwd: REPO_ROOT });
+  try {
+    const snap = api.updateSnapshot({ openProjects: [uiCfg, webCfg] });
+    try {
+      for (const { dir, cfg } of dirEntries) {
+        const proj = snap.getProject(cfg);
+        assert.ok(proj, `Expected TypeScript 7 project for ${cfg}`);
+        for (const file of readdirSync(dir)) {
+          if (!file.endsWith('.tsx')) continue;
+          const full = join(dir, file);
+          const sf = proj.program.getSourceFile(full);
+          assert.ok(sf, `Expected SourceFile AST for ${full}`);
+          parsedFiles++;
 
-      const checkBlock = (fnNode, name) => {
-        if (!fnNode.body || !ts.isBlock(fnNode.body)) return;
-        let sawReturn = false;
-        for (const stmt of fnNode.body.statements) {
-          let stmtHasReturn = false;
-          const scanReturn = node => {
-            if (ts.isFunctionLike(node)) return;
-            if (ts.isReturnStatement(node)) stmtHasReturn = true;
-            ts.forEachChild(node, scanReturn);
-          };
-          scanReturn(stmt);
+          const lineAt = pos => sf.text.slice(0, pos).split('\n').length;
 
-          const scanHooks = (node, inBranch) => {
-            if (ts.isFunctionLike(node)) return;
-            if (
-              ts.isCallExpression(node) &&
-              ts.isIdentifier(node.expression) &&
-              /^use[A-Z]/.test(node.expression.text)
-            ) {
-              const line = sf.getLineAndCharacterOfPosition(node.getStart()).line + 1;
-              if (sawReturn) {
-                violations.push(`${file}:${line} (${name}) calls ${node.expression.text} after an earlier return`);
-              }
-              if (inBranch) {
-                violations.push(`${file}:${line} (${name}) calls ${node.expression.text} inside a branch or loop`);
-              }
+          const checkBlock = (fnNode, name) => {
+            if (!fnNode.body || !ts.isBlock(fnNode.body)) return;
+            let sawReturn = false;
+            for (const stmt of fnNode.body.statements) {
+              let stmtHasReturn = false;
+              const scanReturn = node => {
+                if (ts.isFunctionLikeDeclaration(node)) return;
+                if (ts.isReturnStatement(node)) stmtHasReturn = true;
+                node.forEachChild(scanReturn);
+              };
+              scanReturn(stmt);
+
+              const scanHooks = (node, inBranch) => {
+                if (ts.isFunctionLikeDeclaration(node)) return;
+                if (
+                  ts.isCallExpression(node) &&
+                  ts.isIdentifier(node.expression) &&
+                  /^use[A-Z]/.test(node.expression.text)
+                ) {
+                  const line = lineAt(node.getStart(sf));
+                  if (sawReturn) {
+                    violations.push(`${file}:${line} (${name}) calls ${node.expression.text} after an earlier return`);
+                  }
+                  if (inBranch) {
+                    violations.push(`${file}:${line} (${name}) calls ${node.expression.text} inside a branch or loop`);
+                  }
+                }
+                const nextBranch =
+                  inBranch ||
+                  ts.isIfStatement(node) ||
+                  ts.isConditionalExpression(node) ||
+                  ts.isSwitchStatement(node) ||
+                  ts.isForStatement(node) ||
+                  ts.isForOfStatement(node) ||
+                  ts.isForInStatement(node) ||
+                  ts.isWhileStatement(node);
+                node.forEachChild(child => scanHooks(child, nextBranch));
+              };
+              scanHooks(stmt, false);
+              if (stmtHasReturn) sawReturn = true;
             }
-            const nextBranch =
-              inBranch ||
-              ts.isIfStatement(node) ||
-              ts.isConditionalExpression(node) ||
-              ts.isSwitchStatement(node) ||
-              ts.isForStatement(node) ||
-              ts.isForOfStatement(node) ||
-              ts.isForInStatement(node) ||
-              ts.isWhileStatement(node);
-            ts.forEachChild(node, child => scanHooks(child, nextBranch));
           };
-          scanHooks(stmt, false);
-          if (stmtHasReturn) sawReturn = true;
-        }
-      };
 
-      const visit = node => {
-        if (ts.isFunctionDeclaration(node) && node.name) {
-          checkBlock(node, node.name.text);
-        } else if (
-          ts.isVariableDeclaration(node) &&
-          ts.isIdentifier(node.name) &&
-          node.initializer &&
-          ts.isFunctionLike(node.initializer)
-        ) {
-          checkBlock(node.initializer, node.name.text);
+          const visit = node => {
+            if (ts.isFunctionDeclaration(node) && node.name) {
+              checkBlock(node, node.name.text);
+            } else if (
+              ts.isVariableDeclaration(node) &&
+              ts.isIdentifier(node.name) &&
+              node.initializer &&
+              ts.isFunctionLikeDeclaration(node.initializer)
+            ) {
+              checkBlock(node.initializer, node.name.text);
+            }
+            node.forEachChild(visit);
+          };
+          visit(sf);
         }
-        ts.forEachChild(node, visit);
-      };
-      visit(sf);
+      }
+    } finally {
+      snap.dispose();
     }
+  } finally {
+    api.close();
   }
 
+  assert.ok(parsedFiles >= 10, `Expected to inspect all Hub/UI TSX files (got ${parsedFiles})`);
   assert.deepEqual(violations, [], `React Rules of Hooks violations found:\n${violations.join('\n')}`);
 
   const hubAppSource = readFileSync(join(REPO_ROOT, 'packages', 'ui', 'src', 'components', 'HubApp.tsx'), 'utf8');
