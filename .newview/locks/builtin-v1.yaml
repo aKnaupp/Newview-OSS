@@ -1,0 +1,17 @@
+schemaVersion: 1
+source: {builtin: v1}
+project:
+  id: newview
+  repositories:
+    newview: {}
+repository:
+  alias: newview
+effective:
+  schemaVersion: 1
+  id: builtin
+  version: "1"
+  coverage: {severity: {local: warning, ci: error}, allowRepositoryOverride: true}
+origins:
+  /project: project
+  /repository: repository
+  /effective: builtin

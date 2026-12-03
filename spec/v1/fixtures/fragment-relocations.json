@@ -1,0 +1,330 @@
+[
+  {
+    "name": "start survives adjacent edit",
+    "source": "KEEP\nold\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "KEEP\nnew\n",
+    "expected": {
+      "status": "anchor",
+      "ranges": [
+        [
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "end survives adjacent edit without final LF",
+    "source": "old\nKEEP",
+    "lines": [
+      2,
+      2
+    ],
+    "current": "new\nKEEP",
+    "expected": {
+      "status": "anchor",
+      "ranges": [
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "name": "unrecorded start supplies no proof",
+    "source": "KEEP\nold\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "KEEP\nnew\n",
+    "omitBoundaries": true,
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "former start moves inside with matching following line",
+    "source": "KEEP\nold\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "new\nKEEP\nold\n",
+    "expected": {
+      "status": "anchor",
+      "ranges": [
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "name": "former start moves inside without neighbor",
+    "source": "KEEP\nold\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "A\nKEEP\nB\n",
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "repeat touching start is ambiguous despite a matching neighbor",
+    "source": "KEEP\nold\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "KEEP\nold\nKEEP\n",
+    "expected": {
+      "status": "ambiguous",
+      "ranges": [
+        [
+          1,
+          1
+        ],
+        [
+          3,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "name": "overlapping two-line windows remain ambiguous",
+    "source": "A\nA\nZ\n",
+    "lines": [
+      1,
+      2
+    ],
+    "current": "A\nA\nA\n",
+    "expected": {
+      "status": "ambiguous",
+      "ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "name": "middle with one matching neighbor",
+    "source": "old\nKEEP\nlog\n",
+    "lines": [
+      2,
+      2
+    ],
+    "current": "header\nold\nKEEP\nnew log\n",
+    "expected": {
+      "status": "anchor",
+      "ranges": [
+        [
+          3,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "name": "second previous neighbor counts at the same offset",
+    "source": "A\nB\nKEEP\nC\n",
+    "lines": [
+      3,
+      3
+    ],
+    "current": "A\nX\nKEEP\nY\n",
+    "expected": {
+      "status": "anchor",
+      "ranges": [
+        [
+          3,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "name": "neighbors present at wrong offsets",
+    "source": "A\nB\nKEEP\nC\n",
+    "lines": [
+      3,
+      3
+    ],
+    "current": "X\nA\nKEEP\nY\n",
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "formerly interior block arrives at the edge",
+    "source": "A\nKEEP\nC\n",
+    "lines": [
+      2,
+      2
+    ],
+    "current": "KEEP\nZ\n",
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "edited block fails digest even with boundaries",
+    "source": "KEEP\nA\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "EDIT\nA\n",
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "whole file moves as a unit without an anchor",
+    "source": "A\nB\n",
+    "lines": [
+      1,
+      2
+    ],
+    "current": "X\nA\nB\nY\n",
+    "omitAnchor": true,
+    "expected": {
+      "status": "whole-blob",
+      "ranges": [
+        [
+          2,
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "name": "whole file duplicated without anchor",
+    "source": "A\nB\n",
+    "lines": [
+      1,
+      2
+    ],
+    "current": "A\nB\nA\nB\n",
+    "omitAnchor": true,
+    "expected": {
+      "status": "ambiguous",
+      "ranges": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "name": "partial handwritten selector without original bytes",
+    "source": "X\nKEEP\nY\n",
+    "lines": [
+      2,
+      2
+    ],
+    "current": "L\nX\nKEEP\nY\n",
+    "omitAnchor": true,
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "edge cannot change line terminators",
+    "source": "A\r\nK\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "A\nK\n",
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "unterminated last line cannot gain LF",
+    "source": "A\nK",
+    "lines": [
+      2,
+      2
+    ],
+    "current": "A\nK\n",
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "a UTF-8 BOM is part of the selected bytes",
+    "source": "﻿A\nZ\n",
+    "lines": [
+      1,
+      1
+    ],
+    "current": "A\nZ\n",
+    "expected": {
+      "status": "unverified",
+      "ranges": []
+    }
+  },
+  {
+    "name": "exact stored blob disambiguates repeated code",
+    "source": "A\nA\n",
+    "lines": [
+      2,
+      2
+    ],
+    "current": "A\nA\n",
+    "omitAnchor": true,
+    "expected": {
+      "status": "original",
+      "ranges": [
+        [
+          2,
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "name": "absent original does not authorize cross-path search",
+    "source": "A\nK\n",
+    "lines": [
+      2,
+      2
+    ],
+    "current": "X\nK\n",
+    "samePath": false,
+    "expected": {
+      "status": "unavailable",
+      "ranges": []
+    }
+  }
+]

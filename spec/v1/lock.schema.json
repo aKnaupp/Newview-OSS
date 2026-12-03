@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:newview:schema:v1:lock",
+  "title": "Newview v1 frozen review policy",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type": "integer", "const": 1},
+    "source": {
+      "oneOf": [
+        {"$ref": "urn:newview:schema:v1:config#/$defs/source"},
+        {
+          "type": "object",
+          "properties": {
+            "builtin": {"const": "v1"}
+          },
+          "required": ["builtin"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "catalogSource": {"$ref": "urn:newview:schema:v1:config#/$defs/source"},
+    "project": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+        "repositories": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/repositoryIdentity"}
+        }
+      },
+      "required": ["id", "repositories"],
+      "additionalProperties": false
+    },
+    "repository": {"$ref": "urn:newview:schema:v1:config#/$defs/repositorySnapshot"},
+    "effective": {"$ref": "urn:newview:schema:v1:template"},
+    "teamTemplate": {"$ref": "urn:newview:schema:v1:template"},
+    "appliedOverrides": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "layer": {"enum": ["project", "repository"]},
+          "rule": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "severity": {"$ref": "urn:newview:schema:v1:config#/$defs/severityPatch"}
+        },
+        "required": ["layer", "rule", "severity"],
+        "additionalProperties": false
+      }
+    },
+    "origins": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {"/project": {"$ref": "#/$defs/origin"}, "/repository": {"$ref": "#/$defs/origin"}, "/effective": {"$ref": "#/$defs/origin"}},
+      "required": ["/project", "/repository", "/effective"],
+      "propertyNames": {"type": "string", "pattern": "^/(?:project|repository|effective)(?:/(?:[^~/]|~[01])*)*$"},
+      "additionalProperties": {
+        "enum": ["builtin", "team", "project", "repository"]
+      }
+    },
+    "extensions": {"$ref": "urn:newview:schema:v1:config#/$defs/extensions"}
+  },
+  "$defs": {"origin": {"enum": ["builtin", "team", "project", "repository"]}},
+  "if": {"properties": {"source": {"type": "object", "properties": {"builtin": true}, "required": ["builtin"]}}},
+  "then": {
+    "properties": {
+      "teamTemplate": false,
+      "effective": {"type": "object", "properties": {"id": {"const": "builtin"}, "version": {"const": "1"}}}
+    }
+  },
+  "required": ["schemaVersion", "source", "project", "repository", "effective", "origins"],
+  "additionalProperties": false
+}

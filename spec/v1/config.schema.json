@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:newview:schema:v1:config",
+  "title": "Newview v1 shared configuration",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type": "integer", "const": 1},
+    "project": {
+      "oneOf": [
+        {"$ref": "urn:newview:schema:v1:config#/$defs/catalog"},
+        {
+          "type": "object",
+          "properties": {
+            "from": {"$ref": "urn:newview:schema:v1:config#/$defs/source"}
+          },
+          "required": ["from"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "repository": {
+      "type": "object",
+      "properties": {
+        "alias": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+        "mode": {"enum": ["code", "reviews"]},
+        "setups": {
+          "type": "object", "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/setupSource"}
+        },
+        "guidesDir": {"$ref": "urn:newview:schema:v1:config#/$defs/path"},
+        "guideNaming": {"$ref": "urn:newview:schema:v1:config#/$defs/guideNaming"},
+        "signals": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/signal"}
+        },
+        "commands": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/command"}
+        },
+        "services": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/service"}
+        },
+        "tests": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/test"}
+        },
+        "fixtures": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/fixture"}
+        },
+        "exclusions": {"type": "array", "minItems": 1, "items": {"$ref": "urn:newview:schema:v1:template#/$defs/exclusion"}},
+        "rules": {"type": "array", "minItems": 1, "items": {"$ref": "urn:newview:schema:v1:template#/$defs/rule"}},
+        "defaultTemplate": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+        "policyLock": {"$ref": "urn:newview:schema:v1:config#/$defs/pin"},
+        "overrides": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/severityPatch"}
+        }
+      },
+      "required": ["alias"],
+      "additionalProperties": false
+    },
+    "extensions": {"$ref": "urn:newview:schema:v1:config#/$defs/extensions"}
+  },
+  "required": ["schemaVersion", "project", "repository"],
+  "additionalProperties": false,
+  "if": {
+    "properties": {"project": {"type": "object", "properties": {"from": true}, "required": ["from"]}}
+  },
+  "then": {
+    "properties": {"repository": {"type": "object", "properties": {"policyLock": true}, "required": ["policyLock"]}}
+  },
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"},
+    "path": {"type": "string", "pattern": "^(?![A-Za-z]:)(?![.]{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f\\u2028\\u2029]+(?:/(?![.]{1,2}(?:/|$))[^/\\\\\\u0000-\\u001f\\u007f\\u2028\\u2029]+)*$"},
+    "oid": {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"},
+    "text": {"type": "string", "pattern": "\\S"},
+    "namespace": {"type": "string", "pattern": "^(?:[a-z](?:[a-z0-9-]*[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?$"},
+    "tag": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
+    "evidenceKind": {
+      "oneOf": [
+        {"enum": ["code", "test", "fixture", "result"]},
+        {"$ref": "#/$defs/namespace"}
+      ]
+    },
+    "remote": {"type": "string", "pattern": "^(?:https://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:]+\\])(?::[0-9]+)?/[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+(?:/[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+)*|ssh://(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:]+\\])(?::[0-9]+)?/[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+(?:/[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+)*|(?![A-Za-z]:)(?:[A-Za-z0-9._-]+@)?(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:]+\\]):[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+(?:/[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+)*)$"},
+    "webUrl": {"type": "string", "pattern": "^https://(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\\[[0-9A-Fa-f:]+\\])(?::[0-9]+)?/[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+(?:/[^\\s\\u0000-\\u001f\\u007f?#\\\\/]+)*$"},
+    "extensions": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/namespace"},
+      "additionalProperties": {}
+    },
+    "severity": {
+      "type": "object",
+      "properties": {
+        "local": {
+          "enum": ["off", "warning", "error"]
+        },
+        "ci": {
+          "enum": ["off", "warning", "error"]
+        }
+      },
+      "required": ["local", "ci"],
+      "additionalProperties": false
+    },
+    "severityPatch": {
+      "type": "object",
+      "properties": {
+        "local": {
+          "enum": ["off", "warning", "error"]
+        },
+        "ci": {
+          "enum": ["off", "warning", "error"]
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "repo": {"$ref": "#/$defs/id"},
+        "remote": {"$ref": "urn:newview:schema:v1:config#/$defs/remote"},
+        "revision": {"$ref": "urn:newview:schema:v1:config#/$defs/oid"},
+        "path": {"$ref": "urn:newview:schema:v1:config#/$defs/path"}
+      },
+      "required": ["revision", "path"],
+      "oneOf": [
+        {"properties": {"repo": true}, "required": ["repo"]},
+        {"properties": {"remote": true}, "required": ["remote"]}
+      ],
+      "additionalProperties": false
+    },
+    "setupSource": {
+      "type": "object",
+      "properties": {
+        "repo": {"$ref": "#/$defs/id"},
+        "revision": {"$ref": "#/$defs/oid"},
+        "path": {"$ref": "#/$defs/path"}
+      },
+      "required": ["repo", "revision", "path"],
+      "additionalProperties": false
+    },
+    "pin": {
+      "type": "object",
+      "properties": {
+        "lock": {
+          "allOf": [
+            {"$ref": "urn:newview:schema:v1:config#/$defs/path"},
+            {"type": "string", "pattern": "^\\.newview/locks/.+\\.yaml$"}
+          ]
+        },
+        "blob": {"$ref": "urn:newview:schema:v1:config#/$defs/oid"}
+      },
+      "required": ["lock", "blob"],
+      "additionalProperties": false
+    },
+    "repositoryIdentity": {
+      "type": "object",
+      "description": "The map key is the repository alias. Use an empty entry for local-only resolution. A team may authorize publishing a fixed Git remote. Checkout directories belong in the user's private clone mappings.",
+      "properties": {
+        "remote": {"$ref": "urn:newview:schema:v1:config#/$defs/remote"},
+        "provider": {"enum": ["github", "gitlab", "azure-devops", "generic"]},
+        "webUrl": {"$ref": "#/$defs/webUrl"}
+      },
+      "additionalProperties": false
+    },
+    "catalog": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+        "repositories": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/repositoryIdentity"}
+        },
+        "templates": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/source"}
+        },
+        "settings": {
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "guideNaming": {"$ref": "urn:newview:schema:v1:config#/$defs/guideNaming"},
+            "signals": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+              "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/signal"}
+            },
+            "overrides": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+              "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/severityPatch"}
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["id", "repositories"],
+      "additionalProperties": false
+    },
+    "guideNaming": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "mode": {"const": "free"}
+          },
+          "required": ["mode"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {"const": "suggest"},
+            "template": {"$ref": "#/$defs/text"}
+          },
+          "required": ["mode", "template"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": {"const": "enforce"},
+            "pattern": {"$ref": "#/$defs/text"},
+            "template": {"$ref": "#/$defs/text"}
+          },
+          "required": ["mode", "pattern"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "paths": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/path"},
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "signal": {
+      "type": "object",
+      "properties": {
+        "paths": {"$ref": "#/$defs/paths"},
+        "excludePaths": {"$ref": "#/$defs/paths"},
+        "contains": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/text"},
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "allowDismissal": {"type": "boolean"}
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {"properties": {"paths": true}, "required": ["paths"]},
+        {"properties": {"contains": true}, "required": ["contains"]}
+      ]
+    },
+    "resolvedSignal": {
+      "description": "A single detector or the union of distinct detector clauses contributed by trusted configuration layers.",
+      "oneOf": [
+        {"$ref": "urn:newview:schema:v1:config#/$defs/signal"},
+        {
+          "type": "object",
+          "properties": {
+            "anyOf": {
+              "type": "array",
+              "minItems": 2,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "urn:newview:schema:v1:config#/$defs/signal",
+                "type": "object",
+                "properties": {"allowDismissal": false}
+              }
+            },
+            "allowDismissal": {"type": "boolean"}
+          },
+          "required": ["anyOf"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "command": {
+      "type": "object",
+      "properties": {
+        "run": {"$ref": "#/$defs/text"},
+        "cwd": {"$ref": "urn:newview:schema:v1:config#/$defs/path"}
+      },
+      "required": ["run"],
+      "additionalProperties": false
+    },
+    "service": {
+      "type": "object",
+      "properties": {
+        "startCommand": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+        "dependsOn": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "uniqueItems": true
+        }
+      },
+      "required": ["startCommand"],
+      "additionalProperties": false
+    },
+    "test": {
+      "type": "object",
+      "properties": {
+        "path": {"$ref": "urn:newview:schema:v1:config#/$defs/path"},
+        "command": {"$ref": "urn:newview:schema:v1:config#/$defs/id"}
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "fixture": {
+      "type": "object",
+      "properties": {
+        "path": {"$ref": "urn:newview:schema:v1:config#/$defs/path"}
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    },
+    "repositorySnapshot": {
+      "type": "object",
+      "properties": {
+        "alias": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+        "mode": {"enum": ["code", "reviews"]},
+        "setups": {
+          "type": "object", "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/id"},
+          "additionalProperties": {"$ref": "#/$defs/setupSource"}
+        },
+        "guidesDir": {"$ref": "urn:newview:schema:v1:config#/$defs/path"},
+        "guideNaming": {"$ref": "urn:newview:schema:v1:config#/$defs/guideNaming"},
+        "signals": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/resolvedSignal"}
+        },
+        "commands": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/command"}
+        },
+        "services": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/service"}
+        },
+        "tests": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/test"}
+        },
+        "fixtures": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+          "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/fixture"}
+        }
+      },
+      "required": ["alias"],
+      "additionalProperties": false
+    }
+  }
+}

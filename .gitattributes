@@ -1,0 +1,22 @@
+* text=auto
+.gitattributes text eol=lf
+.gitignore text eol=lf
+.github/CODEOWNERS text eol=lf
+LICENSE text eol=lf
+NOTICE text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.svg text eol=lf
+*.webmanifest text eol=lf
+*.sh text eol=lf
+spec/v1/fixtures/** text=auto eol=lf
+*.newview.yaml linguist-generated=true

@@ -1,0 +1,85 @@
+schemaVersion: 1
+id: api-export-permission
+changeId: export-permission
+repo: api
+title: Check export permission before queuing a report
+purpose: Reject unauthorized requests before they create background jobs.
+comparison: {base: "8b24567040ef59acb461183f3fa8388139a15d59"}
+template: {lock: .newview/locks/api-v1.yaml, blob: "59847ebf652f501a44ba854f56803c327f2fa425"}
+entry: {repo: web, guide: web-export-permission, flow: submit-export}
+flows:
+  - id: request
+    title: Follow an export request
+    sequence:
+      - {repo: web, guide: web-export-permission, flow: submit-export}
+      - {repo: api, guide: api-export-permission, flow: handle-export}
+  - {id: handle-export, title: Handle the export request, steps: [authorize, enqueue]}
+  - {id: checks, title: Run the permission checks, steps: [runner]}
+steps:
+  - id: authorize
+    title: Check the caller before queuing the job
+    body: A caller without export permission receives HTTP 403 before any job is written. The API owns this decision because clients can call it directly.
+    section: permissions
+    refs: [guard, forbidden]
+    relatedFlows: [checks]
+    branch:
+      at: guard
+      choices:
+        - {id: denied, when: The caller lacks export permission, outcome: The API returns HTTP 403.}
+        - {id: allowed, when: The caller may export, to: enqueue}
+  - id: enqueue
+    title: Queue the authorized request
+    refs: [write-job]
+    outcome: The worker receives the same job as before.
+  - id: runner
+    title: Run the permission test script directly
+    body: The executable bit lets the existing CI job invoke the script by path.
+    refs: [test-mode]
+refs:
+  guard:
+    path: src/permissions/export.ts
+    symbol: {kind: function, name: requestExport}
+    before: null
+    after: {blob: "263fc3271e39bbd5a51a97e4d3894b1f083f1dc2", lines: [2, 2]}
+  forbidden:
+    path: src/permissions/export.ts
+    symbol: {kind: function, name: requestExport}
+    before: null
+    after: {blob: "263fc3271e39bbd5a51a97e4d3894b1f083f1dc2", lines: [3, 4]}
+  write-job:
+    role: context
+    path: src/permissions/export.ts
+    symbol: {kind: function, name: requestExport}
+    before: {blob: "02921b221b6608b06eae377b620dd12a328bef4f", lines: [2, 2]}
+    after: {blob: "263fc3271e39bbd5a51a97e4d3894b1f083f1dc2", lines: [5, 5]}
+  test-mode:
+    kind: file
+    change: mode
+    before: {path: scripts/test-permissions, mode: "100644", object: "173061b1468d8945217cd78354dc44b78a3887e5"}
+    after: {path: scripts/test-permissions, mode: "100755", object: "173061b1468d8945217cd78354dc44b78a3887e5"}
+scenarios:
+  - id: viewer
+    title: A viewer requests an export
+    tags: [access-denied]
+    entryStep: authorize
+    entryCondition: The caller can read the report and lacks export permission.
+    choices: [{step: authorize, choice: denied}]
+    expected: The API returns HTTP 403 and the queue receives no job.
+coordination:
+  origin: {repo: api, guide: api-export-permission}
+  participants: [{repo: web, guide: web-export-permission}]
+  dependencies:
+    - participant: {repo: web, guide: web-export-permission}
+      dependsOn: {repo: api, guide: api-export-permission}
+      reason: The toolbar handles the API denial when someone loses permission.
+  recommendedMergeOrder: [{repo: api, guide: api-export-permission}, {repo: web, guide: web-export-permission}]
+architecture:
+  nodes:
+    - {id: toolbar, target: {repo: web, guide: web-export-permission, step: export, ref: submit}}
+    - {id: permission, target: {repo: api, guide: api-export-permission, step: authorize, ref: guard}}
+  edges: [{from: toolbar, to: permission, label: Sends the export request}]
+decisions:
+  - id: enforce-at-api
+    title: Authorize each export request
+    reason: A direct caller or stale toolbar can attempt an export after the user's permission changes.
+    steps: [authorize]

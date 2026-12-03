@@ -1,0 +1,38 @@
+schemaVersion: 1
+id: retry-limit
+changeId: retry-limit
+repo: worker
+title: Allow a third delivery attempt
+purpose: Give the queue one more chance to deliver after a temporary failure.
+comparison: {base: "7dc87a24f339688f90eb5614df7468892fc600d1"}
+entry: retries
+steps:
+  - id: retries
+    title: Raise the retry limit and check the default
+    body: Two failed deliveries now leave one attempt. The regression test fixes that limit at three.
+    refs: [limit]
+    evidence: [third-attempt]
+refs:
+  limit:
+    path: src/retry.ts
+    symbol: null
+    before:
+      blob: "11cef03b6f6c86b054b11930d05a06974d43edeb"
+      lines: [1, 1]
+      anchor: {algorithm: lines-v1, digest: "sha256:513d5bf0463be3545a68a986d467c7079080d22795eb8a2f579dc2296e6f45ab", atStart: true, atEnd: true}
+    after:
+      blob: "3d6b78a59289ff1ef94a5b6b753a02bc41fb0f34"
+      lines: [1, 1]
+      anchor: {algorithm: lines-v1, digest: "sha256:2fcba014f5bdcebadb39afa25577941b777ddae6e8ca67689321be46f33dc9e2", atStart: true, atEnd: true}
+  test:
+    path: tests/retry.test.ts
+    symbol: null
+    before: null
+    after:
+      blob: "9bf9a530828323d07283f5cebe907e88c88b7ed4"
+      lines: [1, 6]
+      anchor: {algorithm: lines-v1, digest: "sha256:b7b8f521badf92f5cb8731b37d33a8da011a63a98b949fc48250eff73ab44015", atStart: true, atEnd: true}
+evidence:
+  - {id: third-attempt, kind: test, label: Three attempts by default, ref: test}
+classifications:
+  - {kind: test, ref: test}

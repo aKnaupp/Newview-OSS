@@ -1,0 +1,178 @@
+/* Host-agnostic Newview semantic design tokens (`--nv-*`) with built-in dark & light presets.
+ * Hosts such as VS Code can override these tokens in a thin adapter stylesheet (`vscodeTheme.css`).
+ */
+
+:root {
+  color-scheme: dark light;
+
+  /* Dark preset (default) */
+  --nv-bg: #181a1f;
+  --nv-sidebar-bg: #1e2127;
+  --nv-surface: #22262e;
+  --nv-subtle: #292e38;
+  --nv-fg: #e6eaf0;
+  --nv-muted: #9aa4b4;
+  --nv-border: rgba(148, 163, 184, 0.24);
+  --nv-accent: #3794ff;
+  --nv-focus: #007fd4;
+
+  --nv-btn-bg: #0e639c;
+  --nv-btn-fg: #ffffff;
+  --nv-btn-hover: #1177bb;
+  --nv-btn2-bg: rgba(128, 128, 128, 0.22);
+  --nv-btn2-fg: #e5e5e5;
+
+  --nv-badge-bg: #4d4d4d;
+  --nv-badge-fg: #ffffff;
+  --nv-warn: #cca700;
+  --nv-warn-bg: rgba(204, 167, 0, 0.22);
+  --nv-warn-border: #cca700;
+  --nv-err: #f14c4c;
+  --nv-ok: #3fb950;
+
+  --nv-list-hover: rgba(128, 128, 128, 0.14);
+  --nv-list-active-bg: rgba(55, 148, 255, 0.22);
+  --nv-list-active-fg: #e5e5e5;
+
+  --nv-diff-removed-bg: rgba(255, 80, 80, 0.14);
+  --nv-diff-inserted-bg: rgba(80, 200, 120, 0.14);
+
+  --nv-map-node-bg: #252526;
+  --nv-map-node-fg: #e5e5e5;
+  --nv-map-node-border: #3794ff;
+  --nv-map-edge-stroke: #3794ff;
+  --nv-map-label-bg: #1e1e1e;
+  --nv-map-label-border: rgba(128, 128, 128, 0.35);
+
+  --nv-font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --nv-font-size: 13px;
+  --nv-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --nv-font-mono-size: 12.5px;
+  --nv-radius: 6px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-nv-theme="dark"]) {
+    --nv-bg: #ffffff;
+    --nv-sidebar-bg: #f3f3f3;
+    --nv-surface: #f8f9fa;
+    --nv-subtle: #f3f4f6;
+    --nv-fg: #1f2328;
+    --nv-muted: #59636e;
+    --nv-border: rgba(31, 35, 40, 0.16);
+    --nv-accent: #0969da;
+    --nv-focus: #0969da;
+
+    --nv-btn-bg: #0969da;
+    --nv-btn-fg: #ffffff;
+    --nv-btn-hover: #0550ae;
+    --nv-btn2-bg: rgba(31, 35, 40, 0.08);
+    --nv-btn2-fg: #1f2328;
+
+    --nv-badge-bg: #e5e7eb;
+    --nv-badge-fg: #1f2328;
+    --nv-warn: #9a6700;
+    --nv-warn-bg: rgba(212, 167, 44, 0.2);
+    --nv-warn-border: #bf8700;
+    --nv-err: #cf222e;
+    --nv-ok: #1a7f37;
+
+    --nv-list-hover: rgba(31, 35, 40, 0.06);
+    --nv-list-active-bg: rgba(9, 105, 218, 0.14);
+    --nv-list-active-fg: #1f2328;
+
+    --nv-diff-removed-bg: rgba(255, 129, 130, 0.22);
+    --nv-diff-inserted-bg: rgba(74, 194, 107, 0.22);
+
+    --nv-map-node-bg: #ffffff;
+    --nv-map-node-fg: #1f2328;
+    --nv-map-node-border: #0969da;
+    --nv-map-edge-stroke: #0969da;
+    --nv-map-label-bg: #ffffff;
+    --nv-map-label-border: rgba(31, 35, 40, 0.2);
+  }
+}
+
+:root[data-nv-theme="light"],
+[data-nv-theme="light"] {
+  color-scheme: light;
+  --nv-bg: #ffffff;
+  --nv-sidebar-bg: #f3f3f3;
+  --nv-surface: #f8f9fa;
+  --nv-subtle: #f3f4f6;
+  --nv-fg: #1f2328;
+  --nv-muted: #59636e;
+  --nv-border: rgba(31, 35, 40, 0.16);
+  --nv-accent: #0969da;
+  --nv-focus: #0969da;
+
+  --nv-btn-bg: #0969da;
+  --nv-btn-fg: #ffffff;
+  --nv-btn-hover: #0550ae;
+  --nv-btn2-bg: rgba(31, 35, 40, 0.08);
+  --nv-btn2-fg: #1f2328;
+
+  --nv-badge-bg: #e5e7eb;
+  --nv-badge-fg: #1f2328;
+  --nv-warn: #9a6700;
+  --nv-warn-bg: rgba(212, 167, 44, 0.2);
+  --nv-warn-border: #bf8700;
+  --nv-err: #cf222e;
+  --nv-ok: #1a7f37;
+
+  --nv-list-hover: rgba(31, 35, 40, 0.06);
+  --nv-list-active-bg: rgba(9, 105, 218, 0.14);
+  --nv-list-active-fg: #1f2328;
+
+  --nv-diff-removed-bg: rgba(255, 129, 130, 0.22);
+  --nv-diff-inserted-bg: rgba(74, 194, 107, 0.22);
+
+  --nv-map-node-bg: #ffffff;
+  --nv-map-node-fg: #1f2328;
+  --nv-map-node-border: #0969da;
+  --nv-map-edge-stroke: #0969da;
+  --nv-map-label-bg: #ffffff;
+  --nv-map-label-border: rgba(31, 35, 40, 0.2);
+}
+
+:root[data-nv-theme="dark"],
+[data-nv-theme="dark"] {
+  color-scheme: dark;
+  --nv-bg: #181a1f;
+  --nv-sidebar-bg: #1e2127;
+  --nv-surface: #22262e;
+  --nv-subtle: #292e38;
+  --nv-fg: #e6eaf0;
+  --nv-muted: #9aa4b4;
+  --nv-border: rgba(148, 163, 184, 0.24);
+  --nv-accent: #3794ff;
+  --nv-focus: #007fd4;
+
+  --nv-btn-bg: #0e639c;
+  --nv-btn-fg: #ffffff;
+  --nv-btn-hover: #1177bb;
+  --nv-btn2-bg: rgba(128, 128, 128, 0.22);
+  --nv-btn2-fg: #e5e5e5;
+
+  --nv-badge-bg: #4d4d4d;
+  --nv-badge-fg: #ffffff;
+  --nv-warn: #cca700;
+  --nv-warn-bg: rgba(204, 167, 0, 0.22);
+  --nv-warn-border: #cca700;
+  --nv-err: #f14c4c;
+  --nv-ok: #3fb950;
+
+  --nv-list-hover: rgba(128, 128, 128, 0.14);
+  --nv-list-active-bg: rgba(55, 148, 255, 0.22);
+  --nv-list-active-fg: #e5e5e5;
+
+  --nv-diff-removed-bg: rgba(255, 80, 80, 0.14);
+  --nv-diff-inserted-bg: rgba(80, 200, 120, 0.14);
+
+  --nv-map-node-bg: #252526;
+  --nv-map-node-fg: #e5e5e5;
+  --nv-map-node-border: #3794ff;
+  --nv-map-edge-stroke: #3794ff;
+  --nv-map-label-bg: #1e1e1e;
+  --nv-map-label-border: rgba(128, 128, 128, 0.35);
+}

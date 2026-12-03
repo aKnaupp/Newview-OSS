@@ -1,0 +1,77 @@
+{
+  "name": "@newview/cli",
+  "version": "0.1.0",
+  "description": "Newview v1 offline checker, authoring CLI, and hardened local review hub",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/aKnaupp/Newview-OSS#readme",
+  "bugs": {
+    "url": "https://github.com/aKnaupp/Newview-OSS/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aKnaupp/Newview-OSS.git",
+    "directory": "packages/cli"
+  },
+  "keywords": [
+    "newview",
+    "code-review",
+    "git",
+    "walkthrough",
+    "cli",
+    "pull-request",
+    "ai-review"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "bin": {
+    "newview": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "README.md",
+    "dist/cli.js",
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/newviewWorker.js",
+    "dist/chunk-*.js",
+    "dist/o200kTokenizer.cjs",
+    "dist/hub-web",
+    "dist/schemas",
+    "skills",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.txt"
+  ],
+  "scripts": {
+    "build": "node scripts/build-hub.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "prepack": "node -e \"import('node:fs').then(fs=>{const req=['dist/cli.js','dist/index.js','dist/index.d.ts','dist/newviewWorker.js','dist/o200kTokenizer.cjs','dist/hub-web/hub.js','dist/hub-web/index.html','skills/newview-author/SKILL.md','skills/newview-review/SKILL.md','README.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.txt'];const miss=req.filter(f=>!fs.existsSync(f));if(miss.length){console.error('Missing staged @newview/cli artifacts (run npm run build && npm run notices first):',miss.join(', '));process.exit(1)}})\""
+  },
+  "devDependencies": {
+    "@newview/core": "0.1.0",
+    "@newview/engine": "0.1.0",
+    "@newview/git": "0.1.0",
+    "@newview/index": "0.1.0",
+    "@newview/ui": "0.1.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "esbuild": "^0.25.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  }
+}

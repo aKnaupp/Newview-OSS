@@ -1,0 +1,13 @@
+# Protect CI workflows, release automation, schemas, and security-critical scripts (R001)
+/.github/ @aKnaupp
+/.github/workflows/ @aKnaupp
+/scripts/check-harness.mjs @aKnaupp
+/scripts/discover-merge-queue.mjs @aKnaupp
+/scripts/generate-notices.mjs @aKnaupp
+/scripts/install-local-cli.mjs @aKnaupp
+/scripts/pack-local-cli.mjs @aKnaupp
+/scripts/sync-skills.mjs @aKnaupp
+/scripts/verify-files.mjs @aKnaupp
+/scripts/verify-hub-bundle.mjs @aKnaupp
+/packages/cli/scripts/build-hub.mjs @aKnaupp
+/spec/v1/**/*.schema.json @aKnaupp

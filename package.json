@@ -1,0 +1,43 @@
+{
+  "name": "newview-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Newview v1 specification, shared checker, CLI, and Local Review Hub",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/aKnaupp/Newview-OSS#readme",
+  "bugs": {
+    "url": "https://github.com/aKnaupp/Newview-OSS/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aKnaupp/Newview-OSS.git"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "skills:sync": "node scripts/sync-skills.mjs",
+    "harness:check": "node scripts/check-harness.mjs",
+    "build": "npm run build -w @newview/core && npm run build -w @newview/git && npm run build -w @newview/index && npm run build -w @newview/github && npm run build -w @newview/engine && npm run build -w @newview/ui && npm run build -w @newview/cli",
+    "typecheck": "tsc -b && tsc -p packages/cli/tsconfig.web.json --noEmit",
+    "verify": "npm run harness:check && npm run build && npm run typecheck && npm run test:only",
+    "test": "npm run build && npm run typecheck && npm run test:only",
+    "test:only": "node --test \"test/*.test.mjs\" \"packages/*/test/*.test.mjs\"",
+    "test:spec": "npm run build -w @newview/core && node --test \"test/*.test.mjs\"",
+    "measure": "node scripts/measure.mjs",
+    "notices": "node scripts/generate-notices.mjs",
+    "newview": "node packages/cli/dist/cli.js"
+  },
+  "devDependencies": {
+    "@toon-format/toon": "4.4.0",
+    "@types/node": "^22.14.0",
+    "ajv": "8.17.1",
+    "gpt-tokenizer": "4.1.2",
+    "typescript": "^5.8.2",
+    "yaml": "2.9.1"
+  }
+}

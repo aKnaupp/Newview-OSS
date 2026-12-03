@@ -1,0 +1,28 @@
+{
+  "origin": { "repo": "api", "guide": "api-export-permission", "flow": "request" },
+  "walkthrough": [
+    { "repo": "web", "guide": "web-export-permission", "step": "export" },
+    { "repo": "api", "guide": "api-export-permission", "step": "authorize" },
+    { "repo": "api", "guide": "api-export-permission", "step": "enqueue" }
+  ],
+  "detour": {
+    "from": { "repo": "api", "guide": "api-export-permission", "flow": "handle-export", "step": "authorize", "ref": "forbidden" },
+    "into": { "repo": "api", "guide": "api-export-permission", "flow": "checks" },
+    "steps": ["runner"],
+    "finish": "map-with-return",
+    "returnTo": { "repo": "api", "guide": "api-export-permission", "flow": "handle-export", "step": "authorize", "ref": "forbidden" }
+  },
+  "branch": {
+    "step": "authorize",
+    "at": "guard",
+    "paths": [
+      { "choice": "denied", "steps": [], "outcome": "The API returns HTTP 403." },
+      { "choice": "allowed", "steps": ["enqueue"], "outcome": "The worker receives the same job as before." }
+    ]
+  },
+  "participantEdit": {
+    "before": "export",
+    "insert": { "id": "parse-form", "title": "Read the export form" },
+    "expectedOrder": ["web/parse-form", "web/export", "api/authorize", "api/enqueue"]
+  }
+}

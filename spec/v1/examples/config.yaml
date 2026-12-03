@@ -1,0 +1,28 @@
+schemaVersion: 1
+project:
+  id: reporting
+  repositories:
+    api: {remote: "https://example.org/acme/api.git"}
+    web: {remote: "https://example.org/acme/web.git"}
+    worker: {remote: "https://example.org/acme/worker.git"}
+  templates:
+    api:
+      remote: "https://example.org/acme/review-standards.git"
+      revision: "dddddddddddddddddddddddddddddddddddddddd"
+      path: templates/api-v1.yaml
+repository:
+  alias: api
+  guidesDir: .newview/reviews
+  guideNaming: {mode: suggest, template: "{ticket}"}
+  signals:
+    permission-change: {paths: ["src/middleware/auth/**"]}
+  commands:
+    start-api: {run: "npm run dev"}
+    test-api: {run: "npm test"}
+  services: {api-server: {startCommand: start-api}}
+  tests: {authorization: {path: test/permissions.test.ts, command: test-api}}
+  fixtures: {viewer: {path: test/fixtures/viewer.json}}
+  defaultTemplate: api
+  policyLock:
+    lock: .newview/locks/api-v1.yaml
+    blob: "59847ebf652f501a44ba854f56803c327f2fa425"

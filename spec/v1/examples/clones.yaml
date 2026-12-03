@@ -1,0 +1,9 @@
+schemaVersion: 1
+clones:
+  api: 'C:\dev\api'
+  web: 'C:\dev\web'
+  worker: 'C:\dev\worker'
+projects:
+  reporting:
+    clones:
+      api: 'C:\work\reporting\api'

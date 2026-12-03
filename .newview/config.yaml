@@ -1,0 +1,8 @@
+schemaVersion: 1
+project:
+  id: newview
+  repositories:
+    newview: {}
+repository:
+  alias: newview
+  policyLock: {lock: .newview/locks/builtin-v1.yaml, blob: "e3fac213c46962701fd6b43cd15d47512536b0be"}

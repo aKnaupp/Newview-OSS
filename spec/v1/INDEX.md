@@ -1,0 +1,58 @@
+# Historical decision index
+
+**View related decisions** answers two questions offline. Which committed guides explain this code? Did a later PR correct, supersede or revert the explanation? The index derives from versioned guides and Git trees. Review visits, approvals, private questions, local test output, uncommitted drafts and checkout recovery records stay outside it.
+
+## Find the integrating commit
+
+1. For each configured guide-storage repository, resolve the selected local integration branch to a full commit ID. Use its configured guide directory in the corresponding tree. A build runs against that fixed tip even if the branch advances during the build. Record the storage repository separately from the code repository named in each guide.
+2. Walk the integration branch's first-parent history. For each tree change affecting guides, compare **guide IDs** and blob IDs with the previous tree. A rename preserving both IDs updates the path. A second file declaring the same guide ID for the same owner in one tree produces an ambiguity with both paths. Keep the historical occurrence and its tree when a later commit removes the file. [Git first-parent traversal](https://git-scm.com/docs/git-rev-list)
+3. The introduction commit is the first observed target-branch commit containing that guide ID. For a single-PR squash or a two-parent PR merge, the introduction identifies the integrating commit `S` when that change introduces the finalized guide. Read the before tree from the target parent `S^1` and the after tree from `S`. A genuine root commit has the empty before tree. Verify the recorded selections on each side. Identify this view as **Integrated change**. If the recorded original PR revisions are available, offer their **PR diff** separately.
+4. When several guides enter through one merge queue commit, each keeps its ID and its verified selections. The group diff belongs to the combined integration. A reader can display it with that label. An exact per-PR diff needs its own recoverable comparison. Likewise, a fast-forward that added the guide early and edited it later has no intrinsic Git marker for a PR boundary. Use an explicitly known integration commit when it is reachable from the selected target and contains the expected guide. Otherwise expose the observed guide versions at their commits and label the PR boundary unknown.
+5. A shallow boundary can look like a root to revision walking. Inspect shallow boundaries and missing objects before comparing against an empty tree or asserting a guide's first appearance. Record **history incomplete** and the oldest verified point. Missing history can be filled by a later build after the user supplies it. Reading and indexing only inspect available local Git objects.
+
+An external `reviews` repository records its own guide introductions. Its integrating commit establishes the version of the guide only. Use the owner's selected source comparison to open code. A guide stored solely in `reviews` cannot establish when the source repository merged a PR.
+
+## From a current line to an explanation
+
+The index holds the project and owner identities, guide-storage identity, guide path and blob at each revision, guide/step/ref/decision IDs, authored tags, path and symbol labels, sides and selected ranges, and explicit relationships. It retains enough searchable guide text to match the author's explanation. Read source, diffs and the original guide text from the bound Git revisions when displaying a result. An unavailable checkout suppresses its cached search content and identifies the unavailable scope. Reject guides containing detected credentials before indexing their content. [Guide security](SECURITY.md)
+
+1. Bind a line query to a code repository, full commit, repository-relative path and one-based line. Resolve `HEAD` once for the query. Read Git's tree even when the working copy of that file has unsaved or uncommitted changes.
+2. Find candidates by indexed path, verified rename pairs and step selectors. Line history, including a single-line `git blame --line-porcelain -L N,N <commit> -- <path>`, can accelerate the lookup. Continue searching relevant older selections even when a later formatting commit owns the current line. A blame result identifies where a line last changed and cannot by itself establish which guide explains it. [Git line attribution](https://git-scm.com/docs/git-blame)
+3. Resolve candidate selections against the requested tree under the v1 fragment rules. A verified range containing the current line yields a direct link to its owning step and block. List every distinct verified match. Show an ambiguous or unavailable association as such alongside its original historical location. A historical deletion opens on the before side. File events and context links retain their recorded roles in the result. [Git fragment resolution](FRAGMENTS.md)
+4. For a function query, use the recorded `symbol` labels (`--symbol NAME`, optionally narrowed by `--path PATH`) and verify the selected blocks against the requested Git revision under the [v1 fragment rules](FRAGMENTS.md) before presenting an exact code link. Exact tags, authored symbols and line lookups work uniformly across every language without requiring language-server processes or external parser binaries.
+
+Exact ID and tag queries use case-sensitive stored values. Free-text search uses MiniSearch over the versioned guide titles, step explanations, decision reasons, symbol labels and tags. Order text matches by descending score, then by repository, guide ID, step or decision ID and full commit ID in ascending bytewise UTF-8 order. Distinguish a text match from a verified code association. Return links to the owning PR when its hosted identity is known and retain Git locations offline. [MiniSearch](https://lucaong.github.io/minisearch/)
+
+## Later decisions across repositories
+
+Resolve each edge by project, owning repository, guide and the target's record kind and ID. Guide filenames and PR numbers are display metadata. Each accessible repository contributes its own verified outgoing edges. At query time, join those edges across the private project mappings and derive incoming links. Opening a historic step from the current index includes later relationships discovered by the indexed target tips, with the source guide and commit of each follow-up.
+
+| Authored edge | Display at the target |
+| --- | --- |
+| A decision's `supersedes` points to an earlier decision. | Show **Superseded by**, the successor and its reason. Keep both decisions accessible. |
+| A guide's `reverts` names an earlier guide and a reason. | Show **Reverted by**, linking to the later PR's guide. Preserve the original guide, code and explanation. |
+| A step's `corrects` names an earlier step. | Show the correcting step's body as **Later correction** directly beside the original explanation. Open the original block at its original revision. |
+
+Keep multiple follow-ups individually identifiable. A visited set keyed by qualified record identity and revision bounds graph traversal when edges form a cycle. Report ambiguous targets, missing repositories or unavailable target records without hiding independently verifiable matches. Line results deduplicate the same owner, guide revision, step and block reached through multiple paths. Search coverage identifies which mapped repositories and tips were actually indexed.
+
+## Local storage and publication
+
+Use a separate private versioned cache under `$XDG_CACHE_HOME/newview/index/v<formatVersion>` on Linux (default `~/.cache`), `~/Library/Caches/Newview/index/v<formatVersion>` on macOS, or `%LOCALAPPDATA%/Newview/Cache/index/v<formatVersion>` on Windows (format version `v3` in current clients), overridable via `NEWVIEW_INDEX_CACHE_ROOT` or `--cache-root`. Never delete sibling cache versions belonging to older clients. Run the index on the workspace host, alongside its Git clones. Partition by a hash of the project ID, storage alias and resolved Git common directory. Two private mappings of the same alias to different clones must never share a partition. Readers recheck the current mapping and access to the storage and owning clones before showing their content.
+
+Use a serialized MiniSearch index and exact-key tables per generation. Include a manifest with cache format and tokenizer versions, selected branch and full tip, guide directory, effective indexing inputs, available history bounds and skipped scopes. A change to the engine's serialization format or tokenizer options rebuilds the cache. The index distribution uses pure JavaScript and requires no platform-specific Node addon. [MiniSearch serialization](https://lucaong.github.io/minisearch/classes/MiniSearch.MiniSearch.html#tojson)
+
+Builders stage a complete generation in uniquely named sibling directories on the same filesystem. Compute a generation key from the manifest inputs and output file digests. Publish the nonempty directory by atomic rename to its immutable generation key. This is the publication lock. Concurrent identical builds converge on one destination. On a collision, verify the published manifest and digests before discarding the caller's staging directory. Different tips or input sets publish separately. Readers open only fully published generations and never read staging directories. An interrupted build leaves the previous generation usable. A corrupt generation is discarded and rebuilt from Git.
+
+A query selects a generation for the requested target tip and input identity. When multiple generations match, prefer the one covering the largest verified first-parent history and then the fewest missing scopes, with the generation key as a deterministic tie-breaker. A newer request can serve explicitly labeled historical results from an older generation while a refresh runs. Missing or stale data cannot support a definitive empty-search result. Fast-forward builds may reuse verified unchanged records. Rewritten history requires recomputing membership and incoming edges from the new target. Automatic retention protects active worktree HEADs and the integration branch tip, keeping the 5 most recently used unpinned generations by default (`newview index prune --keep N` triggers explicit cleanup). Dropping the cache loses no guide or review state.
+
+## Conformance cases
+
+| Action | Expected result |
+| --- | --- |
+| Build after a squash that introduces `api-export-permission`, then delete the feature branch and move the guarded line down five lines on the target. | The historical walkthrough opens at the squash commit. A current line query finds `authorize` when Git verifies the shifted range. |
+| Merge a correction in `web` addressing an earlier `api` step, then query the API step with both clones mapped. | The original body and comparison stay visible. The new explanation appears beside them with the `web` source link. Disconnecting the host leaves the same result. |
+| Merge a later revert, then query the original guide by ID. | Both versioned guides remain discoverable. The original has an incoming revert link and the later guide supplies the reason. |
+| Build twice at the same tip while another window builds the next tip. Interrupt one builder before publication. | Queries see only complete generations, each tied to its actual tip. No review session state enters either generation. |
+| Index a shallow target with no parent of the oldest observed guide. | The explanation and available Git block open. The result names the missing history and does not claim to know the first integration. |
+
+The CLI exposes the same history results through `index build` and `index query`. [CLI arguments and output](CLI.md)

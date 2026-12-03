@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:newview:schema:v1:clones",
+  "title": "Newview v1 private clone configuration",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type": "integer", "const": 1},
+    "clones": {"$ref": "#/$defs/mappings"},
+    "projects": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "clones": {"$ref": "#/$defs/mappings"}
+        },
+        "required": ["clones"],
+        "additionalProperties": false
+      }
+    },
+    "extensions": {"$ref": "urn:newview:schema:v1:config#/$defs/extensions"}
+  },
+  "required": ["schemaVersion"],
+  "additionalProperties": false,
+  "$defs": {
+    "mappings": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+      "additionalProperties": {"type": "string", "pattern": "^(?:/|[A-Za-z]:[/\\\\]|\\\\\\\\[^\\\\/\\u0000-\\u001f\\u007f\\u2028\\u2029]+[/\\\\][^\\\\/\\u0000-\\u001f\\u007f\\u2028\\u2029]+(?:[/\\\\]|$))[^\\u0000-\\u001f\\u007f\\u2028\\u2029]*$"}
+    }
+  }
+}

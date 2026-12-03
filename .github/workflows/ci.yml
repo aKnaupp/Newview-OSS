@@ -1,0 +1,247 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  test:
+    name: Build and test candidate (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run harness invariants check
+        run: npm run harness:check
+
+      - name: Build workspaces
+        run: npm run build
+
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+
+      - name: Run conformance and unit tests
+        run: npm run test:only
+
+      - name: Verify notices, self-contained @newview/cli tarball, worker, and Hub smoke checks
+        run: |
+          set -euo pipefail
+          npm run notices
+          git diff --exit-code THIRD_PARTY_NOTICES.txt
+          PACK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$PACK_DIR"' EXIT
+          npm pack -w @newview/cli --pack-destination "$PACK_DIR"
+          TGZ_PATH="$(ls "$PACK_DIR"/newview-cli-*.tgz | head -n 1)"
+          test -f "$TGZ_PATH"
+          node scripts/verify-hub-bundle.mjs "$TGZ_PATH" --smoke-worker --smoke-hub
+
+  test-windows:
+    name: Build and test candidate (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run harness invariants check
+        run: npm run harness:check
+
+      - name: Build workspaces and typecheck
+        run: npm run build && npm run typecheck
+
+      - name: Run full conformance and unit test suite
+        run: npm run test:only
+
+      - name: Pack and smoke-test self-contained @newview/cli + Local Review Hub on Windows
+        shell: pwsh
+        run: |
+          npm run notices
+          $packDir = Join-Path $env:RUNNER_TEMP "newview-pack"
+          New-Item -ItemType Directory -Force -Path $packDir | Out-Null
+          try {
+            npm pack -w @newview/cli --pack-destination $packDir
+            $tgz = Get-ChildItem -Path $packDir -Filter "newview-cli-*.tgz" | Select-Object -First 1
+            if (-not $tgz) { throw "Missing packed @newview/cli tarball in $packDir" }
+            node scripts/verify-hub-bundle.mjs $tgz.FullName --smoke-worker --smoke-hub
+          } finally {
+            Remove-Item -Recurse -Force $packDir -ErrorAction SilentlyContinue
+          }
+
+  guide-check:
+    name: Verify Newview policy and walkthrough coverage (trusted checker)
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout trusted base checker
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || github.base_ref }}
+          path: trusted-checker
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Checkout repository Git data
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: repo-data
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Build independently pinned checker
+        working-directory: trusted-checker
+        run: |
+          npm ci
+          npm run build
+
+      - name: Verify repository policy and optional walkthrough coverage
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_ref || github.base_ref }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MG_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MG_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+          GH_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: |
+          set -euo pipefail
+          test -f trusted-checker/packages/cli/dist/cli.js
+          # Normalize refs/heads/<branch> (sent by merge_group) before resolving origin tracking ref
+          NORMALIZED_BASE_REF="${BASE_REF#refs/heads/}"
+          # Pin the current target branch tip at job start so reruns enforce latest target policy
+          POLICY_SHA="$(git -C repo-data rev-parse --verify "refs/remotes/origin/${NORMALIZED_BASE_REF}^{commit}")"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            CMP_BASE="$PR_BASE_SHA"
+            CMP_HEAD="$PR_HEAD_SHA"
+          else
+            CMP_BASE="$MG_BASE_SHA"
+            CMP_HEAD="$MG_HEAD_SHA"
+          fi
+
+          # Always validate .newview/config.yaml and .newview/locks/*.yaml in the candidate tree
+          TMP_POLICY="$(mktemp -d)"
+          trap 'rm -rf "$TMP_POLICY"' EXIT
+          while IFS= read -r -d '' file; do
+            kind=""
+            case "$file" in
+              .newview/config.yaml) kind="config" ;;
+              .newview/locks/*.yaml) kind="lock" ;;
+            esac
+            if [ -n "$kind" ]; then
+              dest="$TMP_POLICY/$file"
+              mkdir -p "$(dirname "$dest")"
+              git -C repo-data show "${CMP_HEAD}:${file}" > "$dest"
+              node trusted-checker/scripts/verify-files.mjs "$kind" "$dest"
+            fi
+          done < <(git -C repo-data ls-tree -r --name-only -z "$CMP_HEAD" -- .newview/config.yaml .newview/locks)
+          node trusted-checker/packages/cli/dist/cli.js policy verify \
+            --cwd repo-data \
+            --head "$CMP_HEAD" \
+            --policy-ref "$CMP_HEAD" \
+            --offline \
+            --json
+
+          # Run walkthrough coverage verification only when the diff adds or modifies .newview/reviews/*.newview.yaml
+          HAS_GUIDES="false"
+          while IFS= read -r -d '' file; do
+            case "$file" in
+              .newview/reviews/*.newview.yaml)
+                HAS_GUIDES="true"
+                break
+                ;;
+            esac
+          done < <(git -C repo-data diff --no-renames --diff-filter=AM --name-only -z "${CMP_BASE}...${CMP_HEAD}")
+
+          if [ "$HAS_GUIDES" != "true" ]; then
+            echo "No walkthrough guides added or modified under .newview/reviews/ in ${CMP_BASE}...${CMP_HEAD}; policy verified cleanly."
+            exit 0
+          fi
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            node trusted-checker/packages/cli/dist/cli.js check \
+              --cwd repo-data \
+              --env ci \
+              --base "$PR_BASE_SHA" \
+              --head "$PR_HEAD_SHA" \
+              --policy-ref "$POLICY_SHA" \
+              --offline \
+              --json
+          else
+            # 5-H2 / R2-REL-03: Never fall back to single-PR checking on merge_group.
+            # Require the trusted merge-queue helper on the target branch (or an explicitly provisioned manifest).
+            if [ -f trusted-checker/scripts/discover-merge-queue.mjs ]; then
+              MANIFEST_FILE="$(mktemp)"
+              trap 'rm -rf "$TMP_POLICY" "$MANIFEST_FILE"' EXIT
+              node trusted-checker/scripts/discover-merge-queue.mjs \
+                --cwd repo-data \
+                --branch "$NORMALIZED_BASE_REF" \
+                --base "$MG_BASE_SHA" \
+                --head "$MG_HEAD_SHA" \
+                --out "$MANIFEST_FILE"
+              if [ ! -s "$MANIFEST_FILE" ]; then
+                echo "::error::discover-merge-queue.mjs exited cleanly without writing a non-empty manifest to ${MANIFEST_FILE}."
+                exit 2
+              fi
+              node trusted-checker/packages/cli/dist/cli.js check \
+                --cwd repo-data \
+                --env ci \
+                --base "$MG_BASE_SHA" \
+                --head "$MG_HEAD_SHA" \
+                --policy-ref "$POLICY_SHA" \
+                --merge-queue "$MANIFEST_FILE" \
+                --offline \
+                --json
+            elif [ -n "${MERGE_QUEUE_MANIFEST:-}" ] && [ -f "${MERGE_QUEUE_MANIFEST}" ]; then
+              node trusted-checker/packages/cli/dist/cli.js check \
+                --cwd repo-data \
+                --env ci \
+                --base "$MG_BASE_SHA" \
+                --head "$MG_HEAD_SHA" \
+                --policy-ref "$POLICY_SHA" \
+                --merge-queue "$MERGE_QUEUE_MANIFEST" \
+                --offline \
+                --json
+            else
+              echo "::error::Authoritative merge-queue participant manifest discovery (scripts/discover-merge-queue.mjs) is unavailable on target branch ${NORMALIZED_BASE_REF}; merge-queue verification requires bootstrapping the trusted helper on the target branch before enabling merge_group enforcement."
+              exit 2
+            fi
+          fi

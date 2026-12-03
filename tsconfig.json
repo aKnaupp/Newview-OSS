@@ -1,0 +1,12 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/core" },
+    { "path": "./packages/git" },
+    { "path": "./packages/index" },
+    { "path": "./packages/github" },
+    { "path": "./packages/engine" },
+    { "path": "./packages/ui" },
+    { "path": "./packages/cli" }
+  ]
+}

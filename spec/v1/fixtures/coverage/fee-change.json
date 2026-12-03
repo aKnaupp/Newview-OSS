@@ -1,0 +1,37 @@
+{
+  "base": {
+    "src/charge.js": [
+      "export function charge(order) {",
+      "  requireRegion(order);",
+      "  requirePermission(order);",
+      "  return legacyFee(order);",
+      "}"
+    ],
+    "src/legacy.js": ["export const legacy = true;"]
+  },
+  "head": {
+    "src/charge.js": [
+      "export function charge(order) {",
+      "  requireActiveAccount(order);",
+      "  return currentFee(order);",
+      "}",
+      "// Exercise the current fee using a sample order.",
+      "const sampleOrder = { amount: 15 };",
+      "assert.equal(charge(sampleOrder), 15);",
+      "export const currency = 'EUR';"
+    ],
+    "snapshots/fee.snap": ["15"]
+  },
+  "expected": {
+    "permissive": {
+      "linked": 3, "eligible": 4,
+      "unexplained": ["src/charge.js:after:8"],
+      "unpairedBefore": ["src/charge.js:before:3"]
+    },
+    "strict": {
+      "linked": 3, "eligible": 8,
+      "unexplained": ["snapshots/fee.snap:after:1", "src/charge.js:after:5", "src/charge.js:after:6", "src/charge.js:after:7", "src/charge.js:after:8"],
+      "unpairedBefore": ["src/charge.js:before:3"]
+    }
+  }
+}

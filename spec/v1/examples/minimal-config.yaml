@@ -1,0 +1,8 @@
+schemaVersion: 1
+project:
+  id: my-project
+  repositories:
+    app: {}
+repository:
+  alias: app
+  guidesDir: .newview/reviews

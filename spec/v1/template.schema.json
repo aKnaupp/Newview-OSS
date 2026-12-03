@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:newview:schema:v1:template",
+  "title": "Newview v1 team template",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {"type": "integer", "const": 1},
+    "id": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+    "version": {"$ref": "urn:newview:schema:v1:config#/$defs/text"},
+    "sections": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "title": {"$ref": "urn:newview:schema:v1:config#/$defs/text"}
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      }
+    },
+    "suggestedOrder": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+      "uniqueItems": true
+    },
+    "signals": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+      "additionalProperties": {"$ref": "urn:newview:schema:v1:config#/$defs/signal"}
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/rule"}
+    },
+    "exclusions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/exclusion"}
+    },
+    "coverage": {"$ref": "#/$defs/coverage"},
+    "allowAuthorClassifications": {"type": "boolean", "default": true},
+    "allowRepositoryExclusions": {"type": "boolean", "default": true},
+    "openQuestions": {
+      "type": "object",
+      "description": "CI severity for unanswered authoring questions. Omit for error in CI. Local authoring reports a warning.",
+      "properties": {"ci": {"enum": ["warning", "error"]}},
+      "required": ["ci"],
+      "additionalProperties": false
+    },
+    "extensions": {"$ref": "urn:newview:schema:v1:config#/$defs/extensions"}
+  },
+  "required": ["schemaVersion", "id", "version"],
+  "additionalProperties": false,
+  "$defs": {
+    "rule": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "urn:newview:schema:v1:config#/$defs/id", "not": {"const": "coverage.pending"}},
+        "when": {
+          "type": "object",
+          "properties": {
+            "signal": {"$ref": "urn:newview:schema:v1:config#/$defs/id"}
+          },
+          "required": ["signal"],
+          "additionalProperties": false
+        },
+        "require": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "section": {"$ref": "urn:newview:schema:v1:config#/$defs/id"}
+              },
+              "required": ["section"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "scenarioTag": {"$ref": "urn:newview:schema:v1:config#/$defs/tag"},
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "enum": ["entryStep", "entryCondition", "inputs", "choices", "expected", "evidence"]
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              },
+              "required": ["scenarioTag", "fields"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "evidenceKind": {"$ref": "urn:newview:schema:v1:config#/$defs/evidenceKind"}
+              },
+              "required": ["evidenceKind"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "severity": {"$ref": "urn:newview:schema:v1:config#/$defs/severity"},
+        "allowRepositoryOverride": {"type": "boolean"},
+        "allowDismissal": {
+          "type": "boolean",
+          "description": "The team may authorize an author to dismiss a specific signal finding for this rule with its required reason and fingerprint."
+        }
+      },
+      "required": ["id", "require", "severity"],
+      "additionalProperties": false
+    },
+    "exclusion": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "urn:newview:schema:v1:config#/$defs/id"},
+        "kind": {
+          "enum": ["regenerated", "manual", "test", "test-setup", "comment", "test-generated"]
+        },
+        "paths": {"$ref": "urn:newview:schema:v1:config#/$defs/paths"},
+        "excludePaths": {"$ref": "urn:newview:schema:v1:config#/$defs/paths"},
+        "reason": {"$ref": "urn:newview:schema:v1:config#/$defs/text"}
+      },
+      "required": ["id", "kind", "paths", "reason"],
+      "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "severity": {"$ref": "urn:newview:schema:v1:config#/$defs/severity"},
+        "allowRepositoryOverride": {"type": "boolean"}
+      },
+      "required": ["severity"],
+      "additionalProperties": false
+    }
+  }
+}

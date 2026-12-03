@@ -1,0 +1,82 @@
+schemaVersion: 1
+id: qa-preflight
+changeId: qa-preflight
+repo: api
+title: Explain where to configure the QA database
+purpose: A developer running the QA check should be able to fix a missing setting before starting any service.
+comparison: {base: "eb2221c435e2287ad73802b3554ae9a2da9ec6a0", head: "d022fbd23acced84d99896a713e6bd126d6e6873"}
+entry: prepare
+flows:
+  - {id: qa-preflight, title: Prepare the local QA environment, steps: [prepare]}
+steps:
+  - id: prepare
+    title: Explain how to configure the QA database
+    content:
+      - {text: The preflight names the missing setting and the local file where the developer can supply it.}
+      - {ref: qa-check}
+      - {text: List the same prerequisite in the setup recipe so a reviewer can see it before choosing Run.}
+      - {ref: required-setting}
+    evidence: [missing-setting]
+    testNote: The failure is visible to operators. This case checks the exit status and the complete diagnostic.
+refs:
+  qa-check:
+    path: scripts/check-qa-env.mjs
+    symbol: null
+    before: {blob: "2f8b7c6effb154c21a64681da5f7ac1b3ad617dd", lines: [2, 2]}
+    after: {blob: "33a25e0b76b2dd40f21a7d5901f493990911380a", lines: [3, 3]}
+  required-setting:
+    path: .newview/setup/qa-services.yaml
+    symbol: null
+    before: null
+    after: {blob: "7a41ce9b289bdcabe2615c506ee75ba2f26b87e7", lines: [8, 9]}
+  operator-note:
+    path: scripts/check-qa-env.mjs
+    symbol: null
+    before: null
+    after: {blob: "33a25e0b76b2dd40f21a7d5901f493990911380a", lines: [2, 2]}
+  test-imports:
+    path: test/check-qa.test.mjs
+    symbol: null
+    before: null
+    after: {blob: "7b06aae4a8ec9c21affc2b38fc4fbb7f215a8161", lines: [1, 2]}
+  env-without-url:
+    path: test/check-qa.test.mjs
+    symbol: null
+    before: null
+    after: {blob: "7b06aae4a8ec9c21affc2b38fc4fbb7f215a8161", lines: [3, 4]}
+  check-failure:
+    path: test/check-qa.test.mjs
+    symbol: null
+    before: null
+    after: {blob: "7b06aae4a8ec9c21affc2b38fc4fbb7f215a8161", lines: [5, 9]}
+  diagnostic-snapshot:
+    kind: file
+    change: content
+    before: null
+    after: {path: test/check-qa.test.mjs.snapshot, mode: "100644", object: "ce49ed60c48875939bd94c154ba970ca52332018"}
+evidence:
+  - id: missing-setting
+    kind: test
+    label: Missing QA setting
+    ref: check-failure
+    description: The child process receives an environment without QA_DATABASE_URL. It must exit with status 1 and print the expected instructions.
+classifications:
+  - {kind: comment, ref: operator-note, side: after}
+  - {kind: test, ref: test-imports}
+  - {kind: test-setup, ref: env-without-url, test: missing-setting}
+  - {kind: test, ref: check-failure}
+  - {kind: test-generated, ref: diagnostic-snapshot, test: missing-setting}
+scenarios:
+  - id: configured
+    title: Run the check with the required setting
+    entryStep: prepare
+    expected: The environment check succeeds before any service is started.
+tryLocally:
+  - id: configured-preflight
+    scenario: configured
+    prerequisites: [Supply QA_DATABASE_URL in the API checkout's private .env.local.]
+    setup:
+      template: {repo: api, path: .newview/setup/qa-services.yaml}
+      select: [{group: api, actions: [check-env]}]
+      changes: [{group: api, action: check-env, step: prepare, ref: qa-check}]
+    expected: The preflight exits successfully without opening a database connection.

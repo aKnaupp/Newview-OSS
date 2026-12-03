@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report (Private)
+    url: https://github.com/aKnaupp/Newview-OSS/security/advisories/new
+    about: Report credential leaks, path confinement escapes, Local Review Hub auth bypasses, or command execution issues privately. Never open a public issue for security bugs.
+  - name: Documentation & Guides
+    url: https://github.com/aKnaupp/Newview-OSS/blob/main/docs/README.md
+    about: Read practical tutorials, Local Review Hub guides, CLI references, and YAML configuration matrices.

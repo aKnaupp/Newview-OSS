@@ -1,0 +1,54 @@
+schemaVersion: 1
+source:
+  remote: "https://example.org/acme/review-standards.git"
+  revision: "dddddddddddddddddddddddddddddddddddddddd"
+  path: templates/api-v1.yaml
+project:
+  id: reporting
+  repositories:
+    api: {remote: "https://example.org/acme/api.git"}
+    web: {remote: "https://example.org/acme/web.git"}
+    worker: {remote: "https://example.org/acme/worker.git"}
+repository:
+  alias: api
+  guidesDir: .newview/reviews
+  guideNaming: {mode: suggest, template: "{ticket}"}
+  signals:
+    permission-change:
+      anyOf:
+        - {paths: ["src/permissions/**"]}
+        - {paths: ["src/middleware/auth/**"]}
+  commands:
+    start-api: {run: "npm run dev"}
+    test-api: {run: "npm test"}
+  services: {api-server: {startCommand: start-api}}
+  tests: {authorization: {path: test/permissions.test.ts, command: test-api}}
+  fixtures: {viewer: {path: test/fixtures/viewer.json}}
+effective:
+  schemaVersion: 1
+  id: api
+  version: "1.0.0"
+  suggestedOrder: [contract, permissions]
+  signals:
+    permission-change: {paths: ["src/permissions/**"]}
+  coverage: {severity: {local: warning, ci: error}, allowRepositoryOverride: true}
+  rules:
+    - id: permissions.denied-case
+      when: {signal: permission-change}
+      require: {scenarioTag: access-denied, fields: [entryStep, expected]}
+      severity: {local: warning, ci: error}
+      allowRepositoryOverride: false
+  exclusions:
+    - id: generated.client
+      kind: regenerated
+      paths: ["src/generated/**"]
+      reason: The API client is regenerated from the contract.
+    - id: manual.fixture
+      kind: manual
+      paths: ["test/fixtures/**"]
+      reason: An author can account for selected fixture spans with a PR-specific reason.
+origins:
+  "/project": project
+  "/repository": repository
+  "/repository/signals/permission-change/anyOf/0": team
+  "/effective": team

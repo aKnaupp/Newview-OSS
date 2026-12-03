@@ -1,0 +1,21 @@
+schemaVersion: 1
+id: qa-services
+title: Local services with the QA database
+groups:
+  - id: api
+    repo: api
+    environment: QA
+    requires:
+      - {file: .env.local, variables: [QA_DATABASE_URL]}
+    actions:
+      - {id: check-env, command: check-qa-env}
+      - id: start
+        service: api-server
+        ready: {manual: {diagnostic: probe-api, expected: The API reports the QA dataset.}}
+  - id: web
+    repo: web
+    environment: QA
+    actions:
+      - id: start
+        service: web-dev
+        ready: {log: "Local development server ready"}

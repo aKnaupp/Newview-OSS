@@ -1,0 +1,307 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+# R004: Serialize concurrent release runs for the same ref to avoid duplicate uploads or races.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+# R002: Top-level least privilege; write/OIDC/attestation permissions belong solely to attest-publish.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, verify, and pack self-contained @newview/cli tarball
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tgz_name: ${{ steps.meta.outputs.tgz_name }}
+      tgz_sha256: ${{ steps.hash.outputs.sha256 }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Validate release tag, main ancestry, and resolve versioned tarball path
+        id: meta
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./packages/cli/package.json').version")"
+          if [ "$REF_TYPE" = "tag" ]; then
+            EXPECTED_TAG="v${VERSION}"
+            if [ "$REF_NAME" != "$EXPECTED_TAG" ]; then
+              echo "::error::Tag ${REF_NAME} does not match packages/cli/package.json version ${VERSION} (expected ${EXPECTED_TAG})."
+              exit 1
+            fi
+            # R003 & N002/N250: Require release tags to point to a commit reachable on origin/main.
+            if ! git rev-parse --verify "refs/remotes/origin/main^{commit}" >/dev/null 2>&1; then
+              git fetch --no-tags --unshallow origin main:refs/remotes/origin/main 2>/dev/null || git fetch --no-tags origin main:refs/remotes/origin/main
+            fi
+            if ! git merge-base --is-ancestor "${GITHUB_SHA}" "refs/remotes/origin/main"; then
+              echo "::error::Tag ${REF_NAME} (${GITHUB_SHA}) is not an ancestor of origin/main; refusing release build."
+              exit 1
+            fi
+          fi
+          TGZ_NAME="newview-cli-${VERSION}.tgz"
+          TGZ_REL="packages/cli/${TGZ_NAME}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tgz_path=${TGZ_REL}" >> "$GITHUB_OUTPUT"
+          echo "tgz_abs_path=${GITHUB_WORKSPACE}/${TGZ_REL}" >> "$GITHUB_OUTPUT"
+          echo "tgz_name=${TGZ_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run harness invariants check
+        run: npm run harness:check
+
+      - name: Build workspaces once and typecheck
+        run: npm run build && npm run typecheck
+
+      - name: Generate and verify third-party notices from actual build metafiles
+        run: |
+          set -euo pipefail
+          npm run notices
+          git diff --exit-code THIRD_PARTY_NOTICES.txt
+
+      - name: Run conformance and unit tests
+        run: npm run test:only
+
+      - name: Pack self-contained @newview/cli tarball without rebuilding
+        run: npm pack -w @newview/cli --pack-destination packages/cli
+
+      - name: Verify tarball structure, legal notices, worker, and Local Review Hub smoke checks
+        env:
+          TGZ_ABS_PATH: ${{ steps.meta.outputs.tgz_abs_path }}
+        run: node scripts/verify-hub-bundle.mjs "${TGZ_ABS_PATH}" --smoke-worker --smoke-hub
+
+      - name: Record tarball SHA-256 checksum
+        id: hash
+        env:
+          TGZ_ABS_PATH: ${{ steps.meta.outputs.tgz_abs_path }}
+          TGZ_NAME: ${{ steps.meta.outputs.tgz_name }}
+        run: |
+          set -euo pipefail
+          LOCAL_SHA="$(sha256sum "$TGZ_ABS_PATH" | awk '{print $1}')"
+          printf '%s  %s\n' "$LOCAL_SHA" "$TGZ_NAME" > "${TGZ_ABS_PATH}.sha256"
+          echo "sha256=${LOCAL_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified @newview/cli tarball for privileged publish job
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-cli-${{ steps.meta.outputs.version }}
+          path: |
+            ${{ steps.meta.outputs.tgz_path }}
+            ${{ steps.meta.outputs.tgz_path }}.sha256
+          if-no-files-found: error
+          retention-days: 5
+
+  attest-publish:
+    name: Attest and publish verified release
+    needs: build
+    # R005: Only tagged v* releases may mint provenance attestations or publish artifacts.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    # R003: Require protected release environment approvals and tag policies for OIDC publishing.
+    environment: release
+    # R002: Isolated privileged job — never runs repository `npm ci` or package lifecycle scripts.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Sparse-checkout Hub tarball verifier script only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          sparse-checkout: |
+            scripts/verify-hub-bundle.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+
+      - name: Download built tarball artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-cli-${{ needs.build.outputs.version }}
+          path: release-dist
+
+      - name: Verify downloaded artifact SHA-256 digest and static structure (zero code execution)
+        env:
+          EXPECTED_SHA: ${{ needs.build.outputs.tgz_sha256 }}
+          TGZ_NAME: ${{ needs.build.outputs.tgz_name }}
+        run: |
+          set -euo pipefail
+          TGZ_PATH="${GITHUB_WORKSPACE}/release-dist/${TGZ_NAME}"
+          test -f "$TGZ_PATH"
+          test -f "${TGZ_PATH}.sha256"
+          ACTUAL_SHA="$(sha256sum "$TGZ_PATH" | awk '{print $1}')"
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "::error::Downloaded tarball digest (${ACTUAL_SHA}) does not match build job output (${EXPECTED_SHA})."
+            exit 1
+          fi
+          node scripts/verify-hub-bundle.mjs "$TGZ_PATH"
+
+      - name: Reconcile existing GitHub Release artifact with attestation verification for idempotent retries
+        id: reconcile
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          TGZ_ABS_PATH: ${{ github.workspace }}/release-dist/${{ needs.build.outputs.tgz_name }}
+          TGZ_NAME: ${{ needs.build.outputs.tgz_name }}
+          LOCAL_SHA: ${{ needs.build.outputs.tgz_sha256 }}
+        run: |
+          set -euo pipefail
+          # R004 & D21=A (N251): Distinguish 404 (no release yet) from API errors, check isDraft, and publish drafts on tag push.
+          set +e
+          REL_VIEW_JSON="$(gh release view "$TAG" --json isDraft,assets 2>&1)"
+          REL_VIEW_STATUS=$?
+          set -e
+          if [ "$REL_VIEW_STATUS" -eq 0 ]; then
+            REL_IS_DRAFT="$(printf '%s' "$REL_VIEW_JSON" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.stdout.write(d.isDraft ? 'true' : 'false');")"
+            REL_VIEW_OUT="$(printf '%s' "$REL_VIEW_JSON" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); for (const a of (d.assets || [])) console.log(a.name);")"
+            HAS_TGZ="false"
+            HAS_SHA="false"
+            while IFS= read -r asset_name; do
+              [ "$asset_name" = "$TGZ_NAME" ] && HAS_TGZ="true"
+              [ "$asset_name" = "${TGZ_NAME}.sha256" ] && HAS_SHA="true"
+            done <<< "$REL_VIEW_OUT"
+
+            if [ "$HAS_TGZ" = "true" ] && [ "$HAS_SHA" = "true" ]; then
+              echo "Release ${TAG} already contains ${TGZ_NAME} and checksum; verifying attested release artifact."
+              TMP_DIR="$(mktemp -d)"
+              trap 'rm -rf "$TMP_DIR"' EXIT
+              gh release download "$TAG" --pattern "$TGZ_NAME" --dir "$TMP_DIR"
+              gh release download "$TAG" --pattern "${TGZ_NAME}.sha256" --dir "$TMP_DIR"
+              EXISTING_PATH="${TMP_DIR}/${TGZ_NAME}"
+              EXISTING_SHA="$(sha256sum "$EXISTING_PATH" | awk '{print $1}')"
+              RECORDED_SHA="$(awk '{print $1}' "${TMP_DIR}/${TGZ_NAME}.sha256")"
+              if [ -z "$RECORDED_SHA" ] || [ "$EXISTING_SHA" != "$RECORDED_SHA" ]; then
+                echo "::error::Existing release asset digest (${EXISTING_SHA}) disagrees with recorded ${TGZ_NAME}.sha256 (${RECORDED_SHA})."
+                exit 1
+              fi
+              ATTEST_JSON="$(gh attestation verify "$EXISTING_PATH" \
+                --repo "${GITHUB_REPOSITORY}" \
+                --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/release.yml" \
+                --source-ref "${GITHUB_REF}" \
+                --format json)"
+              ATT_COMMIT="$GITHUB_SHA" ATT_SHA="$EXISTING_SHA" node -e '
+                const rows = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+                if (!Array.isArray(rows) || rows.length === 0) {
+                  throw new Error("No verified GitHub provenance attestations matched the existing release tarball.");
+                }
+                const ok = rows.some(r => {
+                  const text = JSON.stringify(r);
+                  return text.includes(process.env.ATT_COMMIT) && text.includes(process.env.ATT_SHA);
+                });
+                if (!ok) {
+                  throw new Error(`Attestation does not bind commit ${process.env.ATT_COMMIT} and digest ${process.env.ATT_SHA}.`);
+                }
+              ' <<< "$ATTEST_JSON"
+              node scripts/verify-hub-bundle.mjs "$EXISTING_PATH"
+              cp "$EXISTING_PATH" "$TGZ_ABS_PATH"
+              echo "release_exists=true" >> "$GITHUB_OUTPUT"
+              echo "release_is_draft=${REL_IS_DRAFT}" >> "$GITHUB_OUTPUT"
+              echo "asset_exists=true" >> "$GITHUB_OUTPUT"
+              echo "artifact_sha256=${EXISTING_SHA}" >> "$GITHUB_OUTPUT"
+            else
+              echo "Release ${TAG} exists without complete tarball assets; will attest and upload assets."
+              echo "release_exists=true" >> "$GITHUB_OUTPUT"
+              echo "release_is_draft=${REL_IS_DRAFT}" >> "$GITHUB_OUTPUT"
+              echo "asset_exists=false" >> "$GITHUB_OUTPUT"
+              echo "artifact_sha256=${LOCAL_SHA}" >> "$GITHUB_OUTPUT"
+            fi
+          elif printf '%s' "$REL_VIEW_JSON" | grep -Eqi "release not found|404|not found"; then
+            echo "release_exists=false" >> "$GITHUB_OUTPUT"
+            echo "release_is_draft=false" >> "$GITHUB_OUTPUT"
+            echo "asset_exists=false" >> "$GITHUB_OUTPUT"
+            echo "artifact_sha256=${LOCAL_SHA}" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::gh release view failed unexpectedly (exit ${REL_VIEW_STATUS}): ${REL_VIEW_JSON}"
+            exit 1
+          fi
+
+      - name: Attest tarball build provenance
+        # R004 & R005: Strictly gated on tagged v* releases without an already-attested asset.
+        if: startsWith(github.ref, 'refs/tags/v') && steps.reconcile.outputs.asset_exists == 'false'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-path: release-dist/${{ needs.build.outputs.tgz_name }}
+
+      - name: Create GitHub Release with @newview/cli tarball and checksum
+        if: startsWith(github.ref, 'refs/tags/v') && steps.reconcile.outputs.release_exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TGZ_ABS_PATH: ${{ github.workspace }}/release-dist/${{ needs.build.outputs.tgz_name }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "${TGZ_ABS_PATH}" "${TGZ_ABS_PATH}.sha256" \
+            --generate-notes \
+            --title "Newview ${GITHUB_REF_NAME}"
+
+      - name: Upload tarball and checksum to pre-existing release
+        if: startsWith(github.ref, 'refs/tags/v') && steps.reconcile.outputs.release_exists == 'true' && steps.reconcile.outputs.asset_exists == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TGZ_ABS_PATH: ${{ github.workspace }}/release-dist/${{ needs.build.outputs.tgz_name }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" "${TGZ_ABS_PATH}" "${TGZ_ABS_PATH}.sha256" --clobber
+
+      - name: Publish pre-existing draft GitHub Release
+        # D21=A (N251): Pushing the release tag publishes an existing draft release after assets & attestation succeed.
+        if: startsWith(github.ref, 'refs/tags/v') && steps.reconcile.outputs.release_exists == 'true' && steps.reconcile.outputs.release_is_draft == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release edit "${GITHUB_REF_NAME}" --draft=false
+
+      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing (zero lifecycle scripts)
+        if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_NPM_PUBLISH == 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          NPM_VER="$(npm --version)"
+          NEEDS_UPGRADE="$(NPM_VER="$NPM_VER" node -p "const [maj,min,pat]=process.env.NPM_VER.split('.').map(n=>parseInt(n,10)); maj<11 || (maj===11 && (min<5 || (min===5 && pat<1))) ? 'true' : 'false'")"
+          if [ "$NEEDS_UPGRADE" = "true" ]; then
+            echo "Upgrading npm (${NPM_VER}) to >= 11.5.1 with --ignore-scripts for OIDC Trusted Publishing..."
+            npm install -g "npm@^11.5.1" --ignore-scripts --no-audit --no-fund
+          fi
+          echo "Using npm $(npm --version) for OIDC Trusted Publishing."
+
+      - name: Publish @newview/cli tarball to npm via OIDC Trusted Publishing
+        # R002: Uses short-lived GitHub OIDC credentials (id-token: write, zero long-lived NPM_TOKEN secrets) and publishes pre-packed tarball with --ignore-scripts.
+        if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_NPM_PUBLISH == 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          NPM_CONFIG_IGNORE_SCRIPTS: 'true'
+          TGZ_ABS_PATH: ${{ github.workspace }}/release-dist/${{ needs.build.outputs.tgz_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -f "$TGZ_ABS_PATH"
+          if npm view "@newview/cli@${VERSION}" version >/dev/null 2>&1; then
+            echo "npm already has @newview/cli@${VERSION}; skipping duplicate publish."
+            exit 0
+          fi
+          npm publish "$TGZ_ABS_PATH" --access public --provenance

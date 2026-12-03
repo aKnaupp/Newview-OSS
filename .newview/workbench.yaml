@@ -1,0 +1,49 @@
+schemaVersion: 1
+title: Newview Contributor Workbench
+actions:
+  - id: verify
+    label: Run Full Verify
+    description: Runs harness checks, workspace builds, TypeScript typechecking, and the full test suite.
+    group: Verification
+    run: npm run verify
+  - id: test
+    label: Run Test Suite
+    description: Runs all conformance and workspace unit tests without rebuilding.
+    group: Verification
+    run: npm run test:only
+  - id: pack-cli
+    label: Build & Pack Local CLI
+    description: Builds workspaces, refreshes third-party notices, verifies static Hub bundle invariants, and writes a versioned tarball into .newview-packs/.
+    group: Local Packaging
+    run: node scripts/pack-local-cli.mjs
+    refreshArtifactsAfter: true
+  - id: install-cli
+    label: Install Local CLI
+    description: Verifies SHA-256 and static bundle invariants for the selected .newview-packs tarball, then installs @newview/cli globally with --ignore-scripts.
+    group: Local Packaging
+    run: node scripts/install-local-cli.mjs
+    allowAutoRestart: true
+    params:
+      - id: packageFile
+        label: Package tarball (.newview-packs)
+        kind: artifact-file
+        dir: .newview-packs
+        glob: "newview-cli-*.tgz"
+        required: true
+  - id: verify-bundle
+    label: Verify Hub Bundle
+    description: Runs static and zero-node_modules smoke verification against the selected .newview-packs tarball.
+    group: Local Packaging
+    run: node -e "const {spawnSync}=require('node:child_process'),{join}=require('node:path');const flags=process.env.NEWVIEW_ACTION_PARAM_MODE==='static-only'?[]:['--smoke-worker','--smoke-hub'];const r=spawnSync(process.execPath,['scripts/verify-hub-bundle.mjs',join('.newview-packs',process.env.NEWVIEW_ACTION_PARAM_PACKAGEFILE),...flags],{stdio:'inherit'});process.exit(r.status??1)"
+    params:
+      - id: packageFile
+        label: Package tarball (.newview-packs)
+        kind: artifact-file
+        dir: .newview-packs
+        glob: "newview-cli-*.tgz"
+        required: true
+      - id: mode
+        label: Verification mode
+        kind: enum
+        options: ["smoke-all", "static-only"]
+        required: true

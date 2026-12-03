@@ -1,0 +1,9 @@
+schemaVersion: 1
+id: regenerate-export-client
+changeId: regenerate-export-client
+repo: api
+title: Regenerate the export client
+purpose: Bring the generated API client up to date with the merged contract.
+comparison: {base: "8b24567040ef59acb461183f3fa8388139a15d59"}
+template: {lock: .newview/locks/api-v1.yaml, blob: "59847ebf652f501a44ba854f56803c327f2fa425"}
+steps: []

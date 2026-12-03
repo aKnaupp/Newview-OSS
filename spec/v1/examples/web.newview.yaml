@@ -1,0 +1,23 @@
+schemaVersion: 1
+id: web-export-permission
+changeId: export-permission
+repo: web
+title: Show the API's permission decision in the export toolbar
+purpose: Tell the caller when an export was denied so they can distinguish it from a queued job.
+comparison: {base: "ad0bf6560ad689bcc8bb10f216518ce53765b3c7"}
+coordination:
+  origin: {repo: api, guide: api-export-permission}
+entry: export
+flows:
+  - {id: submit-export, title: Submit an export from the toolbar, steps: [export]}
+steps:
+  - id: export
+    title: Handle a denied export where the toolbar submits the request
+    body: The API checks permission when it receives the request. If permission has expired, the toolbar shows the denial and stops before displaying the queued message.
+    refs: [submit]
+refs:
+  submit:
+    path: src/export-toolbar.ts
+    symbol: {kind: function, name: submitExport}
+    before: {blob: "1023ccc505c16530a3cef27544fc2607988da604", lines: [2, 2]}
+    after: {blob: "a56601352fd05e17118e88b2d3b40cc98d206676", lines: [2, 5]}

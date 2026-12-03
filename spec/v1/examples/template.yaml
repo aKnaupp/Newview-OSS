@@ -1,0 +1,22 @@
+schemaVersion: 1
+id: api
+version: "1.0.0"
+suggestedOrder: [contract, permissions]
+signals:
+  permission-change: {paths: ["src/permissions/**"]}
+coverage: {severity: {local: warning, ci: error}, allowRepositoryOverride: true}
+rules:
+  - id: permissions.denied-case
+    when: {signal: permission-change}
+    require: {scenarioTag: access-denied, fields: [entryStep, expected]}
+    severity: {local: warning, ci: error}
+    allowRepositoryOverride: false
+exclusions:
+  - id: generated.client
+    kind: regenerated
+    paths: ["src/generated/**"]
+    reason: The API client is regenerated from the contract.
+  - id: manual.fixture
+    kind: manual
+    paths: ["test/fixtures/**"]
+    reason: An author can account for selected fixture spans with a PR-specific reason.

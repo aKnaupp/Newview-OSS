@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <style>
+    :root { color: #1f2328; }
+    @media (prefers-color-scheme: dark) {
+      :root { color: #e5e5e5; }
+    }
+  </style>
+  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M5.5 2.75H3v18.5h2.5"/>
+    <path d="M18.5 2.75H21v18.5h-2.5"/>
+  </g>
+  <path d="M6.85 6.6L16.08 16.28" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <circle cx="6.85" cy="6.6" r="2.1" fill="currentColor"/>
+  <circle cx="17.15" cy="17.4" r="1.55" fill="none" stroke="currentColor" stroke-width="1.1"/>
+</svg>

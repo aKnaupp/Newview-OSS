@@ -1,0 +1,35 @@
+name: Feature Request
+description: Propose an improvement to the Local Review Hub, CLI, AI skills, or workflow ergonomics.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Friction
+      description: What review, authoring, or CI task feels slow, unclear, or repetitive today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the desired CLI flag, Hub interaction, or configuration behavior.
+    validations:
+      required: true
+  - type: dropdown
+    id: compatibility
+    attributes:
+      label: Specification & Compatibility Impact
+      options:
+        - Tooling / UI / CLI ergonomics only (no frozen v1 schema changes)
+        - Hub companion config (.newview/workbench.yaml or workspace state)
+        - Requires a future document schema edition
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any workarounds or alternative designs you evaluated.

@@ -1,0 +1,54 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm ci)",
+      "Bash(npm test)",
+      "Bash(npm run build*)",
+      "Bash(npm run typecheck*)",
+      "Bash(npm run test*)",
+      "Bash(npm run verify)",
+      "Bash(npm run harness:check)",
+      "Bash(npm run skills:sync)",
+      "Bash(npm run notices)",
+      "Bash(npm run measure)",
+      "Bash(node --test *)",
+      "Bash(node scripts/check-harness.mjs*)",
+      "Bash(node scripts/sync-skills.mjs*)",
+      "Bash(node scripts/verify-files.mjs*)",
+      "Bash(node scripts/verify-hub-bundle.mjs*)",
+      "Bash(node packages/cli/dist/cli.js check*)",
+      "Bash(node packages/cli/dist/cli.js diff*)",
+      "Bash(node packages/cli/dist/cli.js select*)",
+      "Bash(node packages/cli/dist/cli.js outline*)",
+      "Bash(node packages/cli/dist/cli.js step*)",
+      "Bash(node packages/cli/dist/cli.js context*)",
+      "Bash(node packages/cli/dist/cli.js policy inspect*)",
+      "Bash(node packages/cli/dist/cli.js policy verify*)",
+      "Bash(node packages/cli/dist/cli.js index query*)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git rev-parse*)",
+      "Bash(git merge-base*)",
+      "Bash(git ls-files*)",
+      "Bash(git ls-tree*)",
+      "Bash(git cat-file*)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git push)",
+      "Bash(npm publish *)",
+      "Bash(npm publish)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./**/*.pem)",
+      "Read(./**/*id_rsa*)",
+      "Read(./**/*id_ed25519*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f *)"
+    ]
+  }
+}

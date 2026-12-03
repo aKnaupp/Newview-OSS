@@ -1,0 +1,42 @@
+[
+  {
+    "case": "Dismiss the picker while reviewing source code",
+    "sample": "Multiline code",
+    "fewerTokens": ["YAML"],
+    "initialClipboard": "keep this text",
+    "events": [
+      { "action": "open", "expectedWrites": 0 },
+      { "action": "dismiss", "expectedWrites": 0 }
+    ]
+  },
+  {
+    "case": "Choose TOON for a step where YAML is shorter",
+    "sample": "Multiline code",
+    "fewerTokens": ["YAML"],
+    "initialClipboard": "keep this text",
+    "events": [
+      { "action": "open", "expectedWrites": 0 },
+      { "action": "choose", "format": "TOON", "expectedWrites": 1 }
+    ]
+  },
+  {
+    "case": "Choose YAML for an inventory where TOON is shorter",
+    "sample": "Uniform inventory",
+    "fewerTokens": ["TOON"],
+    "initialClipboard": "keep this text",
+    "events": [
+      { "action": "open", "expectedWrites": 0 },
+      { "action": "choose", "format": "YAML", "expectedWrites": 1 }
+    ]
+  },
+  {
+    "case": "Choose TOON on a tie",
+    "sample": "Equal counts",
+    "fewerTokens": ["YAML", "TOON"],
+    "initialClipboard": "keep this text",
+    "events": [
+      { "action": "open", "expectedWrites": 0 },
+      { "action": "choose", "format": "TOON", "expectedWrites": 1 }
+    ]
+  }
+]
