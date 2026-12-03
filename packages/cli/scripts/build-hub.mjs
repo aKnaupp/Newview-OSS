@@ -319,6 +319,8 @@ function createShikiPrunePlugin() {
             contents: [
               "export function codeToTokens() { throw new Error('@pierre/highlights is not bundled; use shiki-js.'); }",
               'export function isSupportedLanguage() { return false; }',
+              'export function isRegisteredLanguage() { return false; }',
+              'export function registerLanguages() {}',
               'export class LiveTokenizer {}',
             ].join('\n'),
             loader: 'js',
