@@ -56,7 +56,7 @@
     "@dagrejs/dagre": "^1.1.4",
     "@newview/core": "0.1.0",
     "@newview/engine": "0.1.0",
-    "@pierre/diffs": "^1.1.0",
+    "@pierre/diffs": "^1.7.2",
     "@xyflow/react": "^12.6.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
