@@ -142,6 +142,7 @@ test('real @newview/git switchCheckoutsForReview and restoreCheckoutsFromJournal
     dirs[alias] = join(root, alias);
     mkdirSync(dirs[alias], { recursive: true });
     git(alias, 'init', '-q', '--template=', '--initial-branch=work-' + alias);
+    git(alias, 'config', 'core.autocrlf', 'false');
     writeFileSync(join(dirs[alias], 'settings.txt'), `base ${alias}\n`);
     git(alias, 'add', 'settings.txt');
     git(alias, 'commit', '-qm', 'base');

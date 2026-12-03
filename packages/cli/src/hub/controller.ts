@@ -132,6 +132,39 @@ export type {
 
 const MAX_GUIDE_STAT_DIGEST_CACHE = 64;
 
+function isSafeRelRepoPath(p: string): boolean {
+  if (!p || p.startsWith('/') || p.endsWith('/') || p.includes('\\') || p.includes('\0')) {
+    return false;
+  }
+  return p.split('/').every(s => s.length > 0 && s !== '.' && s !== '..');
+}
+
+function computeRepoRelativePathPreservingSubSymlinks(repoRoot: string, targetPath: string): string | null {
+  const absTarget = resolve(targetPath);
+  const directRel = relative(repoRoot, absTarget).replace(/\\/g, '/');
+  if (isSafeRelRepoPath(directRel)) {
+    return directRel;
+  }
+  // Handle Windows 8.3 short-path prefixes (`C:\Users\RUNNER~1\...` vs `C:\Users\runneradmin\...`),
+  // drive-letter casing, or symlinked ancestor roots (`/var` vs `/private/var`) without dereferencing
+  // any path segment *beneath* `repoRoot` so `resolveConfinedPath` still rejects sub-root symlinks fail-closed.
+  const canonRepoRoot = canonicalizeFsPath(repoRoot);
+  const segments: string[] = [];
+  let cur = absTarget;
+  while (true) {
+    const parent = dirname(cur);
+    if (!parent || parent === cur) {
+      return null;
+    }
+    segments.push(basename(cur));
+    cur = parent;
+    if (canonicalizeFsPath(cur) === canonRepoRoot) {
+      const candidate = segments.reverse().join('/');
+      return isSafeRelRepoPath(candidate) ? candidate : null;
+    }
+  }
+}
+
 export class HubController {
   private readonly cliVersion: string;
   private readonly baseBranch: string;
@@ -1541,7 +1574,8 @@ export class HubController {
         repo = await this.addRepoAsync(root, { select: true });
         if (this.disposed || myGen !== this.analysisGen) return;
       }
-      const confined = resolveConfinedPath(repo.path, relative(repo.path, absPath).replace(/\\/g, '/'));
+      const relCandidate = computeRepoRelativePathPreservingSubSymlinks(repo.path, absPath);
+      const confined = relCandidate ? resolveConfinedPath(repo.path, relCandidate) : null;
       if (!confined) {
         abortOpen(`Walkthrough path escapes repository root.`);
         return;

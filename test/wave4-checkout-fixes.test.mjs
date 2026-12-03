@@ -17,7 +17,7 @@ import {
 import { fixtureGitEnv } from './support/git-env.mjs';
 
 function git(cwd, args) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
     cwd,
     encoding: 'utf8',
     env: fixtureGitEnv(),
@@ -28,6 +28,7 @@ function initRepo(dir) {
   git(dir, ['init', '-b', 'main']);
   git(dir, ['config', 'user.name', 'Test User']);
   git(dir, ['config', 'user.email', 'test@example.com']);
+  git(dir, ['config', 'core.autocrlf', 'false']);
 }
 
 function commitAll(dir, msg) {

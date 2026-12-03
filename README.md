@@ -6,6 +6,12 @@ Git diffs show *what* changed file-by-file, burying design intent across scatter
 
 [Documentation](docs/README.md) · [Getting Started](docs/getting-started.md) · [Architecture](docs/architecture.md) · [YAML & Config Matrix](docs/yaml-and-configs/README.md) · [v1 Specification](spec/v1/README.md) · [Roadmap](ROADMAP.md)
 
+![Newview Local Review Hub — Guided Walkthrough with Shiki syntax-highlighted diffs and cross-repo steps](docs/assets/hub-walkthrough.png)
+
+| Cross-Repository Coverage & Merge Coordination | Interactive Multi-Repo Architecture Map (`@xyflow/react`) |
+| :---: | :---: |
+| ![Cross-repository coverage, coordinated participants, and merge order](docs/assets/hub-overview.png) | ![Interactive multi-repository architecture map across web, api, and worker](docs/assets/hub-maps.png) |
+
 ---
 
 ## Architecture at a Glance

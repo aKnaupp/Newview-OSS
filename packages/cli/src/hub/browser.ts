@@ -286,7 +286,9 @@ export function launchBrowserUrl(
 }
 
 function encodeAbsolutePathForIdeUri(absPath: string): string {
-  const normalized = normalize(absPath).replace(/\\/g, '/');
+  const normalized = (
+    win32Path.isAbsolute(absPath) ? win32Path.normalize(absPath) : normalize(absPath)
+  ).replace(/\\/g, '/');
   // Preserve Windows drive letter (`C:/...`) as `/C:/...` while percent-encoding every path segment (NV3-26)
   const driveMatch = /^([A-Za-z]:)(\/.*)?$/.exec(normalized);
   if (driveMatch) {
@@ -318,7 +320,8 @@ export function buildIdeDeepLink(
   const safeLine = typeof line === 'number' && Number.isInteger(line) && line > 0 ? line : undefined;
   const copyText = safeLine ? `${absPath}:${safeLine}` : absPath;
   const normalizedScheme = normalizeEditorScheme(scheme);
-  if (normalizedScheme === 'copy-only' || !absPath || !isAbsolute(absPath)) {
+  const isAbs = Boolean(absPath) && (isAbsolute(absPath) || win32Path.isAbsolute(absPath));
+  if (normalizedScheme === 'copy-only' || !isAbs) {
     return { copyText };
   }
   if (/[\u0000-\u001f\u007f]/.test(absPath)) {
@@ -326,7 +329,9 @@ export function buildIdeDeepLink(
   }
 
   if (normalizedScheme === 'idea') {
-    const norm = normalize(absPath).replace(/\\/g, '/');
+    const norm = (
+      win32Path.isAbsolute(absPath) ? win32Path.normalize(absPath) : normalize(absPath)
+    ).replace(/\\/g, '/');
     const linePart = safeLine ? `&line=${safeLine}` : '';
     return {
       uri: `idea://open?file=${encodeURIComponent(norm)}${linePart}`,

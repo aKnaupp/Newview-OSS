@@ -19,4 +19,5 @@ NOTICE text eol=lf
 *.webmanifest text eol=lf
 *.sh text eol=lf
 spec/v1/fixtures/** text=auto eol=lf
+*.png binary
 *.newview.yaml linguist-generated=true

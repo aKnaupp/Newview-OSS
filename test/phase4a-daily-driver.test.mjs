@@ -69,7 +69,7 @@ after(() => {
 });
 
 function git(cwd, args) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
     cwd,
     encoding: 'utf8',
     windowsHide: true,

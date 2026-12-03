@@ -29,6 +29,7 @@ import {
   selectFromGit,
 } from '../packages/git/dist/index.js';
 import { startHubServer } from '../packages/cli/dist/index.js';
+import { fixtureGitEnv } from './support/git-env.mjs';
 import {
   clearGuideSidebarMetaCache,
   createPersistedTrustedRepo,
@@ -64,12 +65,12 @@ function safeRm(dir) {
 }
 
 function git(cwd, args, envExtra = {}) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
     cwd,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
-      ...process.env,
+      ...fixtureGitEnv(),
       GIT_AUTHOR_NAME: 'Newview Test',
       GIT_AUTHOR_EMAIL: 'test@newview.dev',
       GIT_COMMITTER_NAME: 'Newview Test',

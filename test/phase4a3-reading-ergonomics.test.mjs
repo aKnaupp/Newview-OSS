@@ -29,6 +29,7 @@ import {
 import { MarkdownProse, parseMarkdownAst } from '../packages/ui/dist/markdown.js';
 import { DEFAULT_UI_PREFERENCES } from '../packages/ui/dist/preferences.js';
 import { startHubServer } from '../packages/cli/dist/index.js';
+import { fixtureGitEnv } from './support/git-env.mjs';
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const CLI_DIST = join(REPO_ROOT, 'packages', 'cli', 'dist');
@@ -45,11 +46,11 @@ function safeRm(dir) {
 }
 
 function git(cwd, args) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
     cwd,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...fixtureGitEnv(),
       GIT_AUTHOR_NAME: 'Test Author',
       GIT_AUTHOR_EMAIL: 'test@newview.dev',
       GIT_COMMITTER_NAME: 'Test Author',
@@ -65,6 +66,7 @@ function createGitRepo(
   const dir = mkdtempSync(join(tmpdir(), prefix));
   t.after(() => safeRm(dir));
   git(dir, ['init', '-b', 'main']);
+  git(dir, ['config', 'core.autocrlf', 'false']);
   mkdirSync(join(dir, '.newview', 'reviews'), { recursive: true });
   mkdirSync(join(dir, 'src'), { recursive: true });
   writeFileSync(

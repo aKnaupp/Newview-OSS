@@ -57,16 +57,17 @@ import {
   WorkerCancelledError,
   writeWalkthroughCacheEntry,
 } from '../packages/engine/dist/index.js';
+import { fixtureGitEnv } from './support/git-env.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKER_BUNDLE = join(repoRoot, 'packages', 'cli', 'dist', 'newviewWorker.js');
 
 function git(cwd, args, extraEnv = {}) {
-  return execFileSync('git', args, {
+  return execFileSync('git', ['-c', 'core.autocrlf=false', ...args], {
     cwd,
     encoding: 'utf8',
     env: {
-      ...process.env,
+      ...fixtureGitEnv(),
       GIT_AUTHOR_NAME: 'Phase2 Test',
       GIT_AUTHOR_EMAIL: 'phase2@example.com',
       GIT_COMMITTER_NAME: 'Phase2 Test',
