@@ -313,7 +313,7 @@ export class NewviewWorkerClient {
       }
     };
 
-    worker.on('error', err => handleFailure(err));
+    worker.on('error', err => handleFailure(err instanceof Error ? err : new Error(String(err))));
     worker.on('exit', code => {
       if (state.worker !== worker) return;
       state.worker = null;
