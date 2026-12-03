@@ -155,6 +155,37 @@ LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 SUCH DAMAGE.`;
 
+const META_REACT_MIT_NOTICE = `MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+/**
+ * Verified upstream root-repository license texts for monorepo subpackages whose published npm
+ * tarball omits copying the root LICENSE file (e.g. facebook/react compiler/packages/react-compiler-runtime).
+ * Strictly gated on matching pkg.license SPDX so any upstream license change still fails closed.
+ */
+const VERIFIED_UPSTREAM_PACKAGE_LICENSES = new Map([
+  ['react-compiler-runtime', { spdx: 'mit', text: META_REACT_MIT_NOTICE }],
+]);
+
 export function generateThirdPartyNotices() {
   const cliRoot = join(root, 'packages/cli');
   const requiredMetaPaths = [
@@ -284,8 +315,11 @@ export function generateThirdPartyNotices() {
       const readme = allFiles.find(f => /^README/i.test(f));
       const readmeText = readme ? readFileSync(join(dir, readme), 'utf8') : '';
       const match = /^#{1,3}\s+[^\n]*licen[cs]e[\s\S]*$/im.exec(readmeText);
+      const verified = VERIFIED_UPSTREAM_PACKAGE_LICENSES.get(pkg.name);
       if (match) {
         texts.push(match[0].trim());
+      } else if (verified && verified.spdx === license.toLowerCase()) {
+        texts.push(verified.text);
       } else {
         throw new Error(`No LICENSE/NOTICE file found for redistributed package ${key} (${dir})`);
       }
