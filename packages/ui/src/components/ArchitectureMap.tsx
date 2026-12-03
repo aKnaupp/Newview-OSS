@@ -175,7 +175,7 @@ export function ArchitectureMap({
       >
         <ReactFlow
           key={direction}
-          colorMode={themeType}
+          forceColorMode={themeType}
           nodes={nodes}
           edges={edges}
           fitView
