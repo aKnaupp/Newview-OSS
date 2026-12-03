@@ -9,7 +9,8 @@
     ],
     "jsx": "react-jsx",
     "noEmit": true,
-    "rootDir": "src/hub/web"
+    "rootDir": "src/hub/web",
+    "types": []
   },
   "include": [
     "src/hub/web/**/*.ts",
