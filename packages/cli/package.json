@@ -68,7 +68,7 @@
     "@newview/git": "0.1.0",
     "@newview/index": "0.1.0",
     "@newview/ui": "0.1.0",
-    "@types/react": "^19.0.0",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
     "esbuild": "^0.28.2",
     "react": "^19.0.0",
