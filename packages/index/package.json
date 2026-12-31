@@ -25,6 +25,6 @@
   "dependencies": {
     "@newview/core": "0.1.0",
     "@newview/git": "0.1.0",
-    "minisearch": "^7.1.1"
+    "minisearch": "^7.3.0"
   }
 }
